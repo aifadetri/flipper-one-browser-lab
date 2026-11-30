@@ -81,6 +81,16 @@ export class GuestAppPort {
       this.busy=false;
     }
   }
+  async openWhenReady(name,{timeout=240000,signal}={}) {
+    const deadline=Date.now()+timeout;
+    for(;;){
+      signal?.throwIfAborted();
+      try{return await this.open(name);}catch(e){
+        if(e.code!=='NOT_RUNNING'||this.closed||Date.now()>=deadline)throw e;
+        await new Promise(resolve=>setTimeout(resolve,2000));
+      }
+    }
+  }
   async open(name) {
     if(this.busy)throw fault('BUSY');const res=await this.send('O',nonce(),filename(name),20000);
     if(res.status!=='OPENED')throw fault(res.status);return {name,status:'opened'};

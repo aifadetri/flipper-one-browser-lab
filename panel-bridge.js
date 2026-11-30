@@ -6,3 +6,14 @@ GreyBlitter.prototype.draw = function (...args) {
   parent.flipperFrame();
   return originalDraw.apply(this, args);
 };
+for(const event of ['dragover','drop']){
+  window.addEventListener(event,e=>{
+    if(!e.dataTransfer?.types.includes('Files'))return;
+    e.preventDefault();
+    if(event==='drop')parent.flipperDrop(e.dataTransfer.files);
+  });
+}
+if(parent.flipperHardwareStream){
+  flipperStream=parent.flipperHardwareStream;
+  flipperSend=parent.flipperHardwareKey;
+}

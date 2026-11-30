@@ -33,3 +33,6 @@
 .test-files{margin:14px 0 22px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;font-size:14px}.test-files summary{cursor:pointer;color:#bbc6d2}.test-files .actions{align-items:center;margin-top:15px}.test-files p{color:var(--muted);line-height:1.5}.test-files select{font:inherit;color:#fff;background:#282c35;border:1px solid #464d59;border-radius:5px;padding:8px;max-width:100%}.test-files output{display:block;margin-top:9px}
 .example{display:inline-block;margin-top:5px;color:#bac7d4;font-size:14px;text-underline-offset:3px}
 main a{color:#f7ad64;text-underline-offset:3px}main>h1+h2,main>p+h2{margin-top:26px}
+.stock-screen{margin:14px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#14171c}.stock-screen iframe{display:block;width:100%;height:clamp(280px,44vw,520px);border:0}
+#firmware-screens.dual{display:grid;grid-template-columns:minmax(255px,.8fr) minmax(0,1.3fr);gap:12px}#stock-desktop{height:clamp(280px,40vw,510px);min-width:0}#stock-port{color:#e6e8eb;background:#232833;font:inherit;border:1px solid #424956;padding:5px;border-radius:5px}
+@media(max-width:850px){#firmware-screens.dual{grid-template-columns:minmax(0,1fr);gap:0}}

@@ -4,7 +4,7 @@ import {createKernel, wispBackend, openDataDisk, bundledBoot} from './vendor/web
 import {backupDisk,restoreDisk,defaultDisk,validDisk} from './test-disks.js';
 import {importApp} from './lab-apps.js';
 let vm, dataDisk, saveTimer, saving, desktopSocket, desktopWriter, desktopId = 0, diskName;
-let guestBusy = false, shuttingDown = false, initialDevices;
+let changes = Promise.resolve(), shuttingDown = false, initialDevices;
 const asset = path => new URL(path, import.meta.url).href;
 let profile='flipper';
 import {internetRelay as WISP,diskAssets} from './lab-config.js';
@@ -55,6 +55,15 @@ async function boot(){
  send('storage',{persistent:dataDisk.persistent,backend:'opfs'});
  vm.onOutput(b=>send('console',{text:new TextDecoder().decode(b)}));
  vm.exited.then(result=>{clearInterval(saveTimer);send('exited',{result});});
+ if(profile==='kde'){
+  // The browser owns the session. A new lab disk has no unlock password.
+  const config=await vm.exec('/bin/sh',['-ec',`
+if [ ! -e /home/user/.config/kscreenlockerrc ]; then
+ runuser -u user -- env HOME=/home/user kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
+ runuser -u user -- env HOME=/home/user kwriteconfig6 --file kscreenlockerrc --group Daemon --key LockOnResume false
+fi`],{user:'root'});
+  if(config.exitCode!==0)throw Error(config.stderr);
+ }
  const appsInstalled=await prepareApps();
  const graphicsInstalled=await prepareGraphics();
  const startup=await vm.exec('/bin/sh',['-ec',`
@@ -200,8 +209,8 @@ onmessage=async({data:m})=>{
   if(m.type==='desktop-write'){if(m.channelId===desktopId)try{await desktopWriter?.write(m.value)}catch(e){send('desktop-closed',{channelId:m.channelId,error:e.message})}return;}
   if(m.type==='desktop-close'){if(m.channelId===desktopId){desktopId=0;endDesktop();}return;}
   if(['import','devices','device-status'].includes(m.type)){
-   if(guestBusy || shuttingDown){send('operation',{id:m.id,error:'Дождитесь завершения текущей операции'});return;}
-   guestBusy=true;
+   if(shuttingDown){send('operation',{id:m.id,error:'Linux выключается'});return;}
+   changes=changes.then(async()=>{
    try{
     let value;
     if(m.type==='import'){
@@ -212,13 +221,12 @@ onmessage=async({data:m})=>{
     }else value=await guestState('status');
     send('operation',{id:m.id,value});
    }catch(e){send('operation',{id:m.id,error:e.message});}
-   finally{guestBusy=false;}
-   return;
+   });
+   await changes;return;
   }
   if(m.type==='save'){try{await save();send('operation',{id:m.id,ok:true})}catch(e){send('save-error',{error:e.message});send('operation',{id:m.id,error:e.message})}return;}
   if(m.type==='shutdown'){
-   if(guestBusy){send('operation',{id:m.id,error:'Дождитесь завершения текущей операции'});return;}
-   try{shuttingDown=true;clearInterval(saveTimer);endDesktop();await save();
+   try{shuttingDown=true;clearInterval(saveTimer);await changes;endDesktop();await save();
     const exited=vm.exited;
     vm.exec('/usr/local/sbin/poweroff',[],{user:'root'}).catch(()=>{});
     let timer;await Promise.race([exited,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Linux ещё завершает работу')),30000))]).finally(()=>clearTimeout(timer));

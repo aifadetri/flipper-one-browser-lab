@@ -25,7 +25,7 @@ function controls() {
   $('detach').disabled = locked || !ready;
   $('pick-app').disabled = !supported || locked;
   $('zoom').disabled=$('panel-png').disabled=!ready || currentPage!=='/';
-  $('desktop-png').disabled=!ready || monitor==='off'; 
+  $('desktop-png').disabled=!ready || monitor==='off';
   for(const n of ['test-disk','backup','restore'])$(n).disabled=locked || !supported;
 }
 function profileUI() {
@@ -217,6 +217,13 @@ async function receive(file) {
   finally{busy=false;queuedFile=null;$('app-progress').hidden=true;$('app-file').value='';controls();}
 }
 $('pick-app').onclick=()=>$('app-file').click();$('app-file').onchange=e=>receive(e.target.files[0]);
+window.flipperDrop = files => {
+  if(files.length===1)receive(files[0]);else result('app-result','Перетащите одно приложение за раз.',true);
+};
+for(const event of ['dragover','drop'])window.addEventListener(event,e=>{
+  if(!e.dataTransfer?.types.includes('Files') || e.target.closest?.('#drop'))return;
+  e.preventDefault();if(event==='drop')window.flipperDrop(e.dataTransfer.files);
+});
 const drop=$('drop');
 for(const name of ['dragenter','dragover','dragleave','drop'])drop.addEventListener(name,e=>{
   e.preventDefault();drop.classList.toggle('drag',name==='dragenter'||name==='dragover');

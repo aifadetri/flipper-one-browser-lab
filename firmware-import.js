@@ -987,7 +987,7 @@ var sha256 = /* @__PURE__ */ createHasher(
 // src/firmware-import.js
 self.onmessage = async ({ data: { file, catalog } }) => {
   const id = crypto.randomUUID(), name = id + ".img";
-  let dir, disk, committed = false;
+  let dir, disk, committed = false, outcome;
   try {
     let write = function(bytes) {
       if (offset + bytes.length > 32 * 1024 ** 3) throw Error("\u0420\u0430\u0441\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u043E\u0431\u0440\u0430\u0437 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u0435\u0442 32 \u0413\u0438\u0411");
@@ -1039,9 +1039,9 @@ self.onmessage = async ({ data: { file, catalog } }) => {
     await meta.write(JSON.stringify(record));
     await meta.close();
     committed = true;
-    postMessage({ type: "complete", record });
+    outcome = { type: "complete", record };
   } catch (e) {
-    postMessage({ type: "error", error: e.name === "QuotaExceededError" ? "\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u043E" : e.message });
+    outcome = { type: "error", error: e.name === "QuotaExceededError" ? "\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u043E" : e.message };
   } finally {
     disk?.close();
     if (!committed && dir) {
@@ -1050,6 +1050,7 @@ self.onmessage = async ({ data: { file, catalog } }) => {
       await dir.removeEntry(id + ".entry.json").catch(() => {
       });
     }
+    postMessage(outcome);
     self.close();
   }
 };
