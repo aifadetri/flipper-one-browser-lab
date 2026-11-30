@@ -4,7 +4,7 @@ const OPEN=1,DATA=2,CLOSE=3,OPENED=4,ACK=5,MAX_CHUNK=2048;
 // WebSocket-compatible raw channel for noVNC. Each host write waits for a guest
 // acknowledgement before sending the next frame into the virtio RX queue.
 export class StockDesktopChannel {
-  constructor(vm, timeout=180000) {
+  constructor(vm, timeout=600000) {
     this.vm=vm;this.protocol='binary';this.binaryType='arraybuffer';this.readyState='connecting';
     this.onopen=null;this.onmessage=null;this.onerror=null;this.onclose=null;
     this.buffer=new Uint8Array();this.queue=[];this.ack=false;this.timer=null;

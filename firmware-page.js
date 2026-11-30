@@ -9,6 +9,7 @@ const records=new Map();
 let stockPanel, pendingAppPort, desktopType, queuedApp, activeDisplay='off';
 let catalog=[], dir, vm, port, releaseDisk, running=false, importing=false, uploading=false;
 let hardwareBusy=false, hardware;
+let panelHasFrame=false, launching;
 const decoder=new TextDecoder();
 function say(id,text){$(id).textContent=text;}
 function terminal(text){
@@ -18,9 +19,9 @@ function terminal(text){
 }
 function controls(){
   const locked=running||importing;
-  for(const id of ['volume','image-file','release','custom-kernel','custom-initrd','cmdline'])$(id).disabled=locked;
+  for(const id of ['volume','image-file','release','custom-kernel','custom-initrd','cmdline','clock-mode'])$(id).disabled=locked;
   $('subvolume').disabled=$('boot-mode').disabled=locked||!$('volume').value;$('power').disabled=locked;
-  $('remove').disabled=locked||!$('volume').value;$('poweroff').disabled=!vm||uploading||hardwareBusy;
+  $('remove').disabled=locked||!$('volume').value;$('poweroff').disabled=!vm||(uploading&&!launching)||hardwareBusy;
   $('serial-send').disabled=!vm;$('serial-input').disabled=!vm;
   $('guest-pick').disabled=uploading||importing||Boolean(queuedApp)||(!port&&!$('volume').value)||$('custom-kernel').files.length>0;
   $('guest-example').disabled=$('guest-pick').disabled||!$('volume').value;
@@ -144,7 +145,7 @@ function reflectOutput(data){
 }
 async function boot(){
   if(running||importing)return;running=true;controls();$('serial').textContent='';say('status','Загрузка ядра ARM64…');
-  hardware={ethernet:true,charging:false,battery:75};renderHardware();say('stock-hardware-result','');
+  panelHasFrame=false;hardware={ethernet:true,charging:false,battery:75};renderHardware();say('stock-hardware-result','');
   try {
     const id=$('volume').value,disk=records.get(id);
     const customKernel=$('custom-kernel').files[0],customRam=$('custom-initrd').files[0];
@@ -155,8 +156,10 @@ async function boot(){
       import('./firmware/libv86.mjs'),bytes(customKernel,'./firmware/kernel-2507.gz',true),bytes(customRam,'./firmware/initramfs-2507.gz')
     ]);
     const args=$('cmdline').value.trim()||'console=tty0 console=hvc0 nokaslr transparent_hugepage=never panic=-1 rdinit=/init f1lab.epoch='+Math.floor(Date.now()/1000)+(disk?' fstab=no systemd.wants=serial-getty@hvc0.service f1lab.root=auto f1lab.profile='+$('subvolume').value+($('boot-mode').value==='quick'?' f1lab.quick=1':''):'');
+    const slowClock=!customKernel && $('clock-mode').value==='auto' && args.split(/\s+/).includes('f1lab.quick=1');
     vm=new V86({
       cpu_type:'arm64',machine_type:'virt',memory_size:(disk?1024:512)*1024**2,cpu_cores:1,
+      ...(slowClock?{cpu_clock:{mode:'normal',rate:0.25}}:{}),
       cpu_worker:true,cpu_worker_url:absolute('./firmware/cpu-worker.js'),wasm_path:absolute('./firmware/v86-arm64.wasm'),
       kernel,initrd,cmdline:args,graphics_adapter:'none',virtio_rng:true,virtio_console:true,
       net_device:{type:'virtio',relay_url:internetRelay.replace(/^wss:/,'wisps:').replace(/^ws:/,'wisp:')},
@@ -201,8 +204,12 @@ async function boot(){
   }catch(e){if(vm)await vm.destroy().catch(()=>{});vm=null;running=false;releaseDisk?.();releaseDisk=null;say('status',e.message);if(queuedApp){queuedApp=null;say('guest-result',e.message);}controls();}
 }
 async function stop(){
-  if(!vm||uploading||hardwareBusy)return;
+  if(!vm||(uploading&&!launching)||hardwareBusy)return;
   const guest=vm, panel=stockPanel, shouldSync=Boolean(port && panel);
+  if(launching){
+    launching.abort();launching=null;uploading=false;$('guest-progress').hidden=true;$('guest-file').value='';
+    say('guest-result','Файл сохранён. Запуск отменён при остановке ВМ.');
+  }
   if(queuedApp){queuedApp=null;say('guest-result','Очередь запуска отменена при остановке');}
   vm=null;controls();say('status',shouldSync?'Синхронизация гостевого диска…':'Остановка виртуальной машины…');
   let syncError='';
@@ -251,7 +258,7 @@ window.flipperHardwareStream=async(draw,status)=>{
     try{
       const {x,y,w,h,grey}=await panel.frame(12000);
       if(panel!==stockPanel)return;
-      draw(grey,x,y,w,h);status('connected',true);say('stock-status','Подключён');
+      draw(grey,x,y,w,h);panelHasFrame=true;status('connected',true);say('stock-status','Подключён');
       await new Promise(r=>setTimeout(r,125));
     }catch(e){
       if(panel!==stockPanel)return;
@@ -274,16 +281,32 @@ async function receiveFile(file){
 }
 async function install(file){
   if(!file||uploading)return;
+  const target=port;
+  let launch;
   try{
     validateApp(file);if(file.size>64*1024**2)throw Error('Канал прошивки принимает приложения до 64 МиБ.');if(!port)throw Error('Канал приложений откроется после запуска совместимого initramfs.');
     uploading=true;controls();$('guest-progress').hidden=false;$('guest-progress').value=0;
     say('guest-result','Копирование '+file.name);
-    await port.install(file,{onProgress:(done,total)=>{$('guest-progress').value=done/total;}});
-    if(port.guestMode==='diagnostic'){say('guest-result','Файл записан в /home/user/Apps диагностической оболочки. Для запуска FlipCTL загрузите диск Flipper OS.');return;}
+    await target.install(file,{onProgress:(done,total)=>{$('guest-progress').value=done/total;}});
+    if(target.guestMode==='diagnostic'){say('guest-result','Файл записан в /home/user/Apps диагностической оболочки. Для запуска FlipCTL загрузите диск Flipper OS.');return;}
+    launch=launching=new AbortController();controls();$('guest-progress').hidden=true;
+    if(stockPanel&&!panelHasFrame){
+      say('guest-result','Файл сохранён. Ожидание встроенного экрана…');
+      const deadline=Date.now()+240000;
+      while(!panelHasFrame&&!launch.signal.aborted&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    if(launch.signal.aborted)return;
     say('guest-result','Файл сохранён. Запуск в FlipCTL…');
-    try{await port.openWhenReady(file.name);say('guest-result','FlipCTL принял запрос запуска · '+file.name);}
-    catch(e){say('guest-result','Сохранено в /home/user/Apps. '+e.message);}
-  }catch(e){say('guest-result',e.message);}finally{uploading=false;controls();$('guest-progress').hidden=true;$('guest-file').value='';}
+    try{
+      await target.openWhenReady(file.name,{signal:launch.signal});
+      if(!launch.signal.aborted)say('guest-result','FlipCTL принял запрос запуска · '+file.name);
+    }catch(e){if(!launch.signal.aborted)say('guest-result','Сохранено в /home/user/Apps. '+e.message);}
+  }catch(e){say('guest-result',e.message);}
+  finally{
+    if(!launch||launching===launch){
+      launching=null;uploading=false;controls();$('guest-progress').hidden=true;$('guest-file').value='';
+    }
+  }
 }
 $('guest-pick').onclick=()=>$('guest-file').click();$('guest-file').onchange=e=>receiveFile(e.target.files[0]);
 $('guest-example').onclick=async()=>{
