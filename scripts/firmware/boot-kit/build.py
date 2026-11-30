@@ -68,12 +68,12 @@ with TemporaryDirectory() as temp:
     put('bin/busybox',stat.S_IFREG|0o755,(base/'busybox'/specs['busybox']['member']).read_bytes())
     put('bin/sh',stat.S_IFLNK|0o777,b'busybox')
     put('init',stat.S_IFREG|0o755,(root/'src/lab-init-display').read_bytes())
-    for n in ['virtio_mmio','virtio_console','virtio_blk','failover','net_failover','virtio_net']:
+    for n in ['virtio_mmio','virtio_console','virtio_blk','failover','net_failover','virtio_net','fuse']:
         [p]=(base/'kernel').rglob(n+'.ko')
         put('modules/'+p.name,stat.S_IFREG|0o644,p.read_bytes())
     for n in ['flipper-app-port','flipper-display-port']:
         put(n,stat.S_IFREG|0o755,(root/'bin'/n).read_bytes())
-    for name,p in [('desktop-session',root/'src/desktop-session'),('flipper-desktop-port',root/'bin/flipper-desktop-port'),('quick-dhcp',root/'src/quick-dhcp'),('Xtigervnc',base/'tigervnc-standalone-server/usr/bin/Xtigervnc'),('kwin_x11',base/'kwin-x11/usr/bin/kwin_x11'),('quick-flipper-init',root/'src/quick-flipper-init')]:
+    for name,p in [('desktop-session',root/'src/desktop-session'),('flipper-desktop-port',root/'bin/flipper-desktop-port'),('quick-dhcp',root/'src/quick-dhcp'),('panel-session',root/'src/panel-session'),('sway',root/'src/sway'),('sway.conf',root/'src/sway.conf'),('ethernet',root/'src/ethernet'),('power',root/'src/power'),('Xtigervnc',base/'tigervnc-standalone-server/usr/bin/Xtigervnc'),('kwin_x11',base/'kwin-x11/usr/bin/kwin_x11'),('quick-flipper-init',root/'src/quick-flipper-init')]:
         put(name,stat.S_IFREG|0o755,p.read_bytes())
     put('TRAILER!!!',0)
 with opts.out.open('wb') as stream:

@@ -1,0 +1,18 @@
+#!/bin/sh
+# FlipCTL allocates its own private runtime directory per host. Connect it to the
+# compositor already running for this panel without altering system-wide sockets.
+if [ "$1" = -c ] && [ -n "$FLIPPER_WARM_RUNTIME" ] && [ -n "$XDG_RUNTIME_DIR" ]; then
+    for ipc in "$FLIPPER_WARM_RUNTIME"/sway-ipc.*.sock; do
+        [ -S "$ipc" ] || continue
+        for display in "$FLIPPER_WARM_RUNTIME"/wayland-*; do
+            [ -S "$display" ] || continue
+            read -r compositor < "$FLIPPER_WARM_RUNTIME/pid" || break
+            kill -0 "$compositor" 2>/dev/null || break
+            ln -s "$display" "$XDG_RUNTIME_DIR/${display##*/}" || break
+            ln -s "$ipc" "$XDG_RUNTIME_DIR/${ipc##*/}" || break
+            while kill -0 "$compositor" 2>/dev/null; do sleep 2; done
+            exit 1
+        done
+    done
+fi
+exec /usr/bin/sway "$@"

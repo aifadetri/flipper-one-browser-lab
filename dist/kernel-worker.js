@@ -86,16 +86,6 @@ if ! alive; then nohup /usr/local/bin/start-flipper-web >/tmp/flipctl.log 2>&1 <
   await new Promise(r=>setTimeout(r,300));
  }
  if(!ready)throw Error('FlipCTL не ответил. Откройте журнал загрузки.');
- if(profile==='kde'){
-  send('phase',{text:'Запуск KDE Plasma · первый запуск может занять несколько минут'});
-  let available=false;
-  for(let i=0;i<180;i++){
-   const p=await vm.exec('/bin/sh',['-c','pgrep -x plasmashell >/dev/null']);
-   if(p.exitCode===0){try{const c=await vm.connect(5900);c.close();available=true;break;}catch{}}
-   await new Promise(r=>setTimeout(r,1000));
-  }
-  if(!available){const d=await vm.exec('/bin/sh',['-c','tail -35 /tmp/kde.log; tail -15 /tmp/kde-vnc.log']);throw Error('KDE не запустился. '+d.stdout+d.stderr);}
- }
  send('ready',{profile,devices});
  await save();
  saveTimer=setInterval(()=>save().catch(e=>send('save-error',{error:e.message})),10000);
@@ -111,7 +101,11 @@ async function prepareApps(){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
  if(hash!=='45215ef23057180bec97de6ff8f2118a5e1d399262f2702ddfdbad744bf50a9b')throw Error('Контрольная сумма среды приложений не совпала');
  send('phase',{text:'Установка среды приложений'});
- const unpack=await vm.exec('/bin/tar',['-xzf','-','-C','/'],{user:'root',input:bytes});
+ const tarArgs=['-xzf','-','-C','/'];
+ // KDE already uses the shared X11 libraries during its first boot.
+ // Extract only missing files so xkbcomp never observes an unlinked library.
+ if(profile==='kde')tarArgs.unshift('--skip-old-files');
+ const unpack=await vm.exec('/bin/tar',tarArgs,{user:'root',input:bytes});
  if(unpack.exitCode!==0)throw Error('Не удалось установить среду приложений: '+unpack.stderr);
  const result=await vm.exec('/bin/bash',['-lc',`set -eu
 /usr/sbin/ldconfig
@@ -180,7 +174,27 @@ function endDesktop(){
 async function openDesktop(channelId){
  endDesktop();desktopId=channelId;
  try{
-  const socket=await vm.connect(5900);
+  const started=Date.now();
+  let socket, recovered=false;
+  while(desktopId===channelId && !shuttingDown && Date.now()-started<300000){
+   const check=await vm.exec('/bin/sh',['-c',"ps -C plasmashell -o stat= | grep -qv '^[[:space:]]*Z'"]);
+   if(check.exitCode===0){
+    try{socket=await vm.connect(5900);break;}catch{}
+   }else if(!recovered && Date.now()-started>75000){
+    const res=await fetch(asset('./guest/flipper-kde-recover'));
+    if(!res.ok)throw Error('Не загрузился компонент запуска KDE');
+    const attempt=await vm.exec('/bin/bash',['-s'],{user:'root',input:new Uint8Array(await res.arrayBuffer())});
+    if(attempt.exitCode!==0)send('console',{text:attempt.stderr});
+    recovered=true;
+   }
+   await new Promise(resolve=>setTimeout(resolve,1500));
+  }
+  if(!socket){
+   if(desktopId!==channelId || shuttingDown)return;
+   const logs=await vm.exec('/bin/sh',['-c','tail -25 /tmp/kde.log; tail -12 /tmp/kde-vnc.log; tail -12 /tmp/kde-recover.log']);
+   send('console',{text:logs.stdout+logs.stderr});
+   throw Error('KDE не запустился. Журнал доступен в терминале. Подключите монитор повторно.');
+  }
   if(desktopId!==channelId){socket.close();return;}
   desktopSocket=socket;desktopWriter=socket.writable.getWriter();
   send('desktop-open',{channelId});

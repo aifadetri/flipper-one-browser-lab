@@ -1,4 +1,4 @@
-Flipper One kernel and stock virtio modules · build 2507 / linux-mainline 1503
+Flipper One kernel and stock virtio and FUSE modules · build 2507 / linux-mainline 1503
 Kernel source https://github.com/flipperdevices/flipper-linux-kernel/tree/3688a6740e1116a5fe9d1d0f7556691d45a31a10
 Corresponding source archive https://github.com/flipperdevices/flipper-linux-kernel/archive/3688a6740e1116a5fe9d1d0f7556691d45a31a10.tar.gz
 Build scripts https://github.com/flipperdevices/flipperone-linux-build-scripts/tree/1fc78e2f003b8b75e52722507b5697582855ec90

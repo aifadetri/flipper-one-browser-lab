@@ -1,0 +1,58 @@
+#!/bin/sh
+# Control the guest's virtio Ethernet interface. Handheld and app transport use virtio console.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "$1" in 0|1) ;; *) exit 2;; esac
+iface=
+for link in /sys/class/net/*; do
+    [ -L "$link/device/driver" ] || continue
+    driver=$(readlink "$link/device/driver")
+    [ "${driver##*/}" = virtio_net ] || continue
+    iface=${link##*/}
+    break
+done
+[ -n "$iface" ] || exit 1
+run=/run/flipper-lab
+exec 9>"$run/ethernet.lock"
+flock -x 9
+if [ ! -x /run/flipper-net/busybox ]; then
+    if [ "$1" = 0 ]; then
+        nmcli --wait 4 device disconnect "$iface" >/dev/null 2>&1 || true
+        ip link set "$iface" down
+        ip -4 addr flush dev "$iface" scope global
+        ip -4 route flush dev "$iface"
+    else
+        ip link set "$iface" up
+        nmcli --wait 22 device connect "$iface" >/dev/null
+    fi
+else
+    pidfile=$run/udhcpc.pid
+    if [ -r "$pidfile" ]; then
+        read -r pid < "$pidfile" || pid=
+        case "$pid" in ''|*[!0-9]*) ;; *)
+            # A PID can have been reused after the original client exited.
+            if [ "$(readlink "/proc/$pid/exe" 2>/dev/null || true)" = /run/flipper-net/busybox ]; then
+                kill "$pid" 2>/dev/null || true
+                i=0
+                while [ -e "/proc/$pid/exe" ] && [ "$i" -lt 10 ]; do sleep .1; i=$((i+1)); done
+            fi ;;
+        esac
+        rm -f "$pidfile"
+    fi
+    if [ "$1" = 0 ]; then
+        ip link set "$iface" down
+        ip -4 addr flush dev "$iface" scope global
+        ip -4 route flush dev "$iface"
+    else
+        ip link set "$iface" up
+        /run/flipper-net/busybox udhcpc -f -O dns -p "$pidfile" -i "$iface" -s /run/quick-dhcp 9>&- > /tmp/flipper-stock-dhcp.log 2>&1 &
+        i=0
+        until ip -4 route show default dev "$iface" | grep -q '^default'; do
+            i=$((i+1))
+            [ "$i" -le 25 ] || exit 1
+            sleep 1
+        done
+    fi
+fi
+printf '%s\n' "$1" > "$run/ethernet.tmp"
+mv -f "$run/ethernet.tmp" "$run/ethernet"

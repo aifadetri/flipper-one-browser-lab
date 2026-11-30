@@ -5,7 +5,7 @@ export PATH=/bin
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
-for module in virtio_mmio virtio_console virtio_blk failover net_failover virtio_net; do
+for module in virtio_mmio virtio_console virtio_blk failover net_failover virtio_net fuse; do
     insmod "/modules/$module.ko"
 done
 until [ -c /dev/hvc0 ]; do sleep 1; done
@@ -41,6 +41,8 @@ if "$boot_disk"; then
                     mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /newroot/run || exit 1
                     cp /flipper-app-port /newroot/run/flipper-app-port || exit 1
                     mkdir -p /newroot/run/flipper-lab
+                    mkdir -p /newroot/run/flipper-ui
+                    cp /panel-session /sway /sway.conf /ethernet /power /newroot/run/flipper-ui/ || exit 1
                     if [ "$profile" = Desktop ]; then echo hdmi; else echo off; fi > /newroot/run/flipper-lab/display
                     mkdir -p /newroot/run/systemd/system/multi-user.target.wants
                     cat >/newroot/run/systemd/system/flipper-app-port.service <<'UNIT'
@@ -85,6 +87,7 @@ UNIT
 Description=Fixed browser panel transport
 After=local-fs.target
 [Service]
+ExecStartPre=-/run/flipper-ui/power init
 ExecStart=/run/flipper-display-port
 Restart=on-failure
 RestartSec=1
@@ -94,7 +97,7 @@ UNIT
                     cat >/newroot/run/systemd/system/flipctl.service.d/80-browser.conf <<'UNIT'
 [Service]
 ExecStart=
-ExecStart=/usr/bin/flipctl --headless --remote 127.0.0.1:8899 --assets /usr/share/flipctl/assets/remote
+ExecStart=/run/flipper-ui/panel-session
 Environment=XDG_SEAT=
 Environment=WLR_RENDERER=pixman FLIPCTL_NO_GPU=1 SDL_RENDER_DRIVER=software LIBGL_ALWAYS_SOFTWARE=1
 UNIT

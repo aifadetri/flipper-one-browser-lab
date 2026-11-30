@@ -1,0 +1,44 @@
+#!/bin/sh
+# A read-only guest sysfs view over the two simulated supplies.
+set -eu
+root=/run/flipper-lab/power_supply
+target=/sys/class/power_supply
+if [ "$1" = init ]; then
+    [ -d "$target" ] || exit 1
+    if mountpoint -q "$target"; then [ -f "$root/BAT0/capacity" ]; exit; fi
+    # A real device may have its own supplies. This adapter is for an empty virt machine.
+    for supply in "$target"/*; do [ ! -e "$supply" ] || exit 1; done
+    mkdir -p "$root/BAT0" "$root/USB"
+    "$0" 75 0
+    mount --bind "$root" "$target"
+    mount -o remount,bind,ro,nodev,nosuid,noexec "$target"
+    exit
+fi
+level=$1
+case "$level" in ''|*[!0-9]*) exit 2;; esac
+[ "$level" -le 100 ] || exit 2
+case "$2" in
+    0) status=Discharging; current=-420000 ;;
+    1) status=Charging; current=560000; if [ "$level" -eq 100 ]; then status=Full; current=0; fi ;;
+    *) exit 2 ;;
+esac
+# Each file switches atomically and the uevent is the coherent snapshot FlipCTL reads.
+write() { printf '%s\n' "$2" > "$root/$1.tmp"; mv -f "$root/$1.tmp" "$root/$1"; }
+write BAT0/type Battery
+write BAT0/capacity "$level"
+write BAT0/status "$status"
+write BAT0/present 1
+write BAT0/voltage_now 7700000
+write BAT0/current_now "$current"
+write USB/type USB
+write USB/online "$2"
+write BAT0/uevent "POWER_SUPPLY_NAME=BAT0
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=$status
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_CAPACITY=$level
+POWER_SUPPLY_VOLTAGE_NOW=7700000
+POWER_SUPPLY_CURRENT_NOW=$current"
+write USB/uevent "POWER_SUPPLY_NAME=USB
+POWER_SUPPLY_TYPE=USB
+POWER_SUPPLY_ONLINE=$2"

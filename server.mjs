@@ -5,6 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 const base=resolve('dist');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.txt':'text/plain; charset=utf-8'};
 const port=Number(process.env.PORT||8093);
+const bindAddress=process.env.FLIPPER_BIND || '127.0.0.1';
 http.createServer(async(req,res)=>{
   try{
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'}).end();return;}
@@ -26,4 +27,4 @@ http.createServer(async(req,res)=>{
     if(req.method==='HEAD'||!file.size){res.end();return;}
     const stream=createReadStream(path,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
-}).listen(port,'127.0.0.1',()=>console.log('Local: http://127.0.0.1:'+port));
+}).listen(port,bindAddress,()=>console.log('HTTP server: http://'+bindAddress+':'+port));

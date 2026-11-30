@@ -15,7 +15,7 @@ https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.dsc
 https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2
 https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.debian.tar.xz
 
-Boot script lab-init and newc builder build-ramfs.py are provided beside these sources.
+The boot scripts, helper sources, package hashes and reproducible newc builder are distributed in flipper-one-firmware-kit.tar.gz alongside this file.
 This package was debianized by Erik Andersen <andersee@debian.org> on
 Sun, 18 Jun 2000 23:31:02 -0600
 

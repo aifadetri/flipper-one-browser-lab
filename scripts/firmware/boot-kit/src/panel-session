@@ -1,0 +1,30 @@
+#!/bin/sh
+# Start the stock compositor before FlipCTL's fixed ten-second first-app deadline.
+export HOME=/home/user
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/1000}
+export WLR_RENDERER=pixman FLIPCTL_NO_GPU=1 SDL_RENDER_DRIVER=software LIBGL_ALWAYS_SOFTWARE=1
+export PATH=/run/flipper-ui:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export FLIPPER_WARM_RUNTIME="$XDG_RUNTIME_DIR/flipper-lab-sway"
+if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+fi
+if [ -x /usr/bin/sway ] && mkdir -p -m 700 "$FLIPPER_WARM_RUNTIME"; then
+    (
+        unset WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK
+        export XDG_RUNTIME_DIR="$FLIPPER_WARM_RUNTIME"
+        export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
+        exec /usr/bin/sway -c /run/flipper-ui/sway.conf
+    ) >"$FLIPPER_WARM_RUNTIME/sway.log" 2>&1 &
+    sway_pid=$!
+    echo "$sway_pid" >"$FLIPPER_WARM_RUNTIME/pid"
+    # An emulated cold disk can take longer than a minute to page the compositor in.
+    ticks=0
+    while kill -0 "$sway_pid" 2>/dev/null && [ "$ticks" -lt 120 ]; do
+        for ipc in "$FLIPPER_WARM_RUNTIME"/sway-ipc.*.sock; do
+            [ -S "$ipc" ] && break 2
+        done
+        sleep 1
+        ticks=$((ticks + 1))
+    done
+fi
+exec /usr/bin/flipctl --headless --remote 127.0.0.1:8899 --assets /usr/share/flipctl/assets/remote

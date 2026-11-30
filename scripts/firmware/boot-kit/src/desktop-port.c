@@ -38,7 +38,12 @@ int main(void){
             unsigned n=head[6]|(unsigned)head[7]<<8;int op=head[4];
             if(n>MAX_DATA)break;
             if(n&&complete(port,b,n,false))break;
-            if(op==OPEN){if(net>=0)close(net);net=connect_vnc();reply(port,net>=0?OPENED:CLOSE,NULL,0);continue;}
+            if(op==OPEN){
+                /* A retry may already be queued when the browser receives OPENED. */
+                if(net<0)net=connect_vnc();
+                reply(port,net>=0?OPENED:CLOSE,NULL,0);
+                continue;
+            }
             if(op==CLOSE){if(net>=0)close(net);net=-1;continue;}
             if(op==DATA){
                 if(net>=0&&!complete(net,b,n,true))reply(port,ACK,NULL,0);

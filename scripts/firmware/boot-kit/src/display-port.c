@@ -57,6 +57,49 @@ static void answer(int port,uint8_t hdr[HEADER],int success,int bytes){
     hdr[5]=success?0:1;hdr[6]=bytes&255;hdr[7]=bytes>>8;
     transfer(port,hdr,HEADER,1);if(bytes>0)transfer(port,data,(size_t)bytes,1);
 }
+static int guest_control(const char *program,const char *arg,const char *more){
+    pid_t child=fork();
+    if(child<0)return -1;
+    if(child==0){
+        alarm(45);
+        execl(program,program,arg,more,(char *)0);
+        _exit(127);
+    }
+    int status;
+    while(waitpid(child,&status,0)<0){if(errno!=EINTR)return -1;}
+    return WIFEXITED(status)&&WEXITSTATUS(status)==0?0:-1;
+}
+/* The official gauge listener subscribes to KOBJECT_UEVENT multicast group 1.
+ * Build messages from our fixed, root-owned guest supply files. */
+static int notify_supply(const char *name){
+    char path[128],message[1024];
+    snprintf(path,sizeof(path),"/run/flipper-lab/power_supply/%s/uevent",name);
+    int length=snprintf(message,sizeof(message),
+        "change@/devices/virtual/power_supply/%s%cACTION=change%cDEVPATH=/devices/virtual/power_supply/%s%cSUBSYSTEM=power_supply%c",
+        name,0,0,name,0,0);
+    if(length<0||(size_t)length>=sizeof(message))return -1;
+    int file=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(file<0)return -1;
+    ssize_t n=read(file,message+length,sizeof(message)-(size_t)length-1);close(file);
+    if(n<=0)return -1;
+    for(size_t i=(size_t)length;i<(size_t)length+(size_t)n;i++)if(message[i]=='\n')message[i]=0;
+    size_t size=(size_t)length+(size_t)n;
+    if(message[size-1])message[size++]=0;
+    int fd=socket(AF_NETLINK,SOCK_DGRAM|SOCK_CLOEXEC,15);
+    if(fd<0)return -1;
+    struct {sa_family_t family;unsigned short reserved;uint32_t pid,groups;} destination={.family=AF_NETLINK,.groups=1};
+    ssize_t sent=sendto(fd,message,size,0,(struct sockaddr *)&destination,sizeof(destination));
+    int ok=sent==(ssize_t)size||(sent<0&&errno==ESRCH);
+    close(fd);return ok?0:-1;
+}
+static int set_power(unsigned level,unsigned charging){
+    if(level>100||charging>1)return -1;
+    char number[4];
+    snprintf(number,sizeof(number),"%u",level);
+    if(guest_control("/run/flipper-ui/power",number,charging?"1":"0"))return -1;
+    if(notify_supply("BAT0")||notify_supply("USB"))return -1;
+    return 0;
+}
 static int select_display(unsigned mode){
     if(mode>2)return -1;
     const char *name=mode==0?"off\n":mode==1?"hdmi\n":"usb-c\n";
@@ -89,6 +132,8 @@ int main(void){
         uint8_t h[HEADER];if(transfer(port,h,sizeof(h),0)){sleep(1);continue;}
         if(memcmp(h,"F1DP",4))continue;
         int op=h[4];
+        if(op==6){answer(port,h,set_power(h[5],h[6])==0,0);continue;}
+        if(op==7){int ok=h[5]<2&&guest_control("/run/flipper-ui/ethernet",h[5]?"1":"0",NULL)==0;answer(port,h,ok,0);continue;}
         if(op==5){sync();answer(port,h,1,0);continue;}
         if(op==3){int ok=select_display(h[5])==0;answer(port,h,ok,0);continue;}
         if(op==4){

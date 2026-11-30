@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 import {connectRawDesktop,disconnectDesktop} from './desktop.js';
 import {internetRelay} from './lab-config.js';
-import {validateApp} from './lab-apps.js';
+import {validateApp,helloExample} from './lab-apps.js';
 const $=id=>document.getElementById(id);
 const absolute=path=>new URL(path,import.meta.url).href;
 const size=bytes=>(bytes/1024**3).toFixed(2)+' ГиБ';
 const records=new Map();
-let stockPanel, pendingAppPort, desktopType, activeDisplay='off';
+let stockPanel, pendingAppPort, desktopType, queuedApp, activeDisplay='off';
 let catalog=[], dir, vm, port, releaseDisk, running=false, importing=false, uploading=false;
+let hardwareBusy=false, hardware;
 const decoder=new TextDecoder();
 function say(id,text){$(id).textContent=text;}
 function terminal(text){
@@ -19,10 +20,38 @@ function controls(){
   const locked=running||importing;
   for(const id of ['volume','image-file','release','custom-kernel','custom-initrd','cmdline'])$(id).disabled=locked;
   $('subvolume').disabled=$('boot-mode').disabled=locked||!$('volume').value;$('power').disabled=locked;
-  $('remove').disabled=locked||!$('volume').value;$('poweroff').disabled=!vm||uploading;
+  $('remove').disabled=locked||!$('volume').value;$('poweroff').disabled=!vm||uploading||hardwareBusy;
   $('serial-send').disabled=!vm;$('serial-input').disabled=!vm;
-  $('guest-pick').disabled=!port||uploading;
+  $('guest-pick').disabled=uploading||importing||Boolean(queuedApp)||(!port&&!$('volume').value)||$('custom-kernel').files.length>0;
+  $('guest-example').disabled=$('guest-pick').disabled||!$('volume').value;
+  const hardwareSupported=Boolean($('volume').value) && $('boot-mode').value==='quick' && !$('custom-kernel').files.length;
+  $('stock-hardware').hidden=!hardwareSupported;
+  $('stock-hardware').disabled=!hardwareSupported||!vm||!stockPanel||port?.guestMode!=='firmware'||hardwareBusy;
 }
+function renderHardware(){
+  $('stock-ethernet').checked=hardware.ethernet;
+  $('stock-charging').checked=hardware.charging;
+  $('stock-battery').value=hardware.battery;
+  say('stock-level',hardware.battery+'%');
+}
+async function changeHardware(kind){
+  if($('stock-hardware').disabled)return;
+  hardwareBusy=true;controls();say('stock-hardware-result','Применение…');
+  try{
+    if(kind==='ethernet'){
+      const connected=$('stock-ethernet').checked;
+      await stockPanel.setEthernet(connected);hardware.ethernet=connected;
+    }else{
+      const charging=$('stock-charging').checked,battery=Number($('stock-battery').value);
+      await stockPanel.setPower(battery,charging);Object.assign(hardware,{battery,charging});
+    }
+    say('stock-hardware-result','');
+  }catch(e){say('stock-hardware-result',e.message);}
+  finally{renderHardware();hardwareBusy=false;controls();}
+}
+$('stock-battery').oninput=()=>say('stock-level',$('stock-battery').value+'%');
+for(const name of ['ethernet','charging','battery'])$('stock-'+name).onchange=()=>changeHardware(name);
+$('boot-mode').onchange=$('custom-kernel').onchange=controls;
 function addDisk(r){
   if(!/^[a-f0-9-]{36}$/.test(r.id)||!Number.isSafeInteger(r.size)||!r.name)return;
   records.set(r.id,r);$('volume').add(new Option((r.build?'Flipper OS '+r.build:r.name)+' · '+size(r.size),r.id));
@@ -115,6 +144,7 @@ function reflectOutput(data){
 }
 async function boot(){
   if(running||importing)return;running=true;controls();$('serial').textContent='';say('status','Загрузка ядра ARM64…');
+  hardware={ethernet:true,charging:false,battery:75};renderHardware();say('stock-hardware-result','');
   try {
     const id=$('volume').value,disk=records.get(id);
     const customKernel=$('custom-kernel').files[0],customRam=$('custom-initrd').files[0];
@@ -124,7 +154,7 @@ async function boot(){
     const [{V86},kernel,initrd]=await Promise.all([
       import('./firmware/libv86.mjs'),bytes(customKernel,'./firmware/kernel-2507.gz',true),bytes(customRam,'./firmware/initramfs-2507.gz')
     ]);
-    const args=$('cmdline').value.trim()||'console=tty0 console=hvc0 nokaslr panic=-1 rdinit=/init f1lab.epoch='+Math.floor(Date.now()/1000)+(disk?' fstab=no systemd.wants=serial-getty@hvc0.service f1lab.root=auto f1lab.profile='+$('subvolume').value+($('boot-mode').value==='quick'?' f1lab.quick=1':''):'');
+    const args=$('cmdline').value.trim()||'console=tty0 console=hvc0 nokaslr transparent_hugepage=never panic=-1 rdinit=/init f1lab.epoch='+Math.floor(Date.now()/1000)+(disk?' fstab=no systemd.wants=serial-getty@hvc0.service f1lab.root=auto f1lab.profile='+$('subvolume').value+($('boot-mode').value==='quick'?' f1lab.quick=1':''):'');
     vm=new V86({
       cpu_type:'arm64',machine_type:'virt',memory_size:(disk?1024:512)*1024**2,cpu_cores:1,
       cpu_worker:true,cpu_worker_url:absolute('./firmware/cpu-worker.js'),wasm_path:absolute('./firmware/v86-arm64.wasm'),
@@ -161,17 +191,19 @@ async function boot(){
             if(vm!==current)break;
             port=handle;port.guestMode=hello.mode;controls();
             say('guest-result',hello.mode==='diagnostic'?'Канал открыт · диагностический RAM-диск':'Канал с гостем открыт');
+            if(queuedApp){const file=queuedApp;queuedApp=null;void install(file);}
             return;
           }catch(e){if(e.code!=='TIMEOUT'){if(vm===current)say('guest-result',e.message);break;}}
           await new Promise(r=>setTimeout(r,2000));
         }
       })();
     }
-  }catch(e){if(vm)await vm.destroy().catch(()=>{});vm=null;running=false;releaseDisk?.();releaseDisk=null;say('status',e.message);controls();}
+  }catch(e){if(vm)await vm.destroy().catch(()=>{});vm=null;running=false;releaseDisk?.();releaseDisk=null;say('status',e.message);if(queuedApp){queuedApp=null;say('guest-result',e.message);}controls();}
 }
 async function stop(){
-  if(!vm||uploading)return;
+  if(!vm||uploading||hardwareBusy)return;
   const guest=vm, panel=stockPanel, shouldSync=Boolean(port && panel);
+  if(queuedApp){queuedApp=null;say('guest-result','Очередь запуска отменена при остановке');}
   vm=null;controls();say('status',shouldSync?'Синхронизация гостевого диска…':'Остановка виртуальной машины…');
   let syncError='';
   try{
@@ -211,7 +243,7 @@ async function showDesktop(next, notify=true){
 }
 $('stock-port').onchange=()=>showDesktop($('stock-port').value);
 window.flipperFrame=()=>{};
-window.flipperDrop=files=>{if(files.length===1)install(files[0]);};
+window.flipperDrop=files=>{if(files.length===1)receiveFile(files[0]);};
 window.flipperHardwareKey=(key,down)=>stockPanel?.key(key,down).catch(e=>say('stock-status',e.message));
 window.flipperHardwareStream=async(draw,status)=>{
   const panel=stockPanel;
@@ -228,6 +260,18 @@ window.flipperHardwareStream=async(draw,status)=>{
     }
   }
 };
+async function receiveFile(file){
+  if(!file||uploading||queuedApp)return;
+  try{
+    validateApp(file);
+    if(file.size>64*1024**2)throw Error('Канал прошивки принимает приложения до 64 МиБ.');
+    if(port){await install(file);return;}
+    if($('custom-kernel').files.length)throw Error('Для импорта приложений выберите комплект Browser Lab с гостевым каналом.');
+    if(!$('volume').value)throw Error('Для запуска FlipCTL добавьте диск с Flipper OS.');
+    queuedApp=file;say('guest-result',file.name+' · ожидает запуска гостевой системы');controls();
+    if(!running)await boot();
+  }catch(e){queuedApp=null;say('guest-result',e.message);controls();}
+}
 async function install(file){
   if(!file||uploading)return;
   try{
@@ -237,11 +281,18 @@ async function install(file){
     await port.install(file,{onProgress:(done,total)=>{$('guest-progress').value=done/total;}});
     if(port.guestMode==='diagnostic'){say('guest-result','Файл записан в /home/user/Apps диагностической оболочки. Для запуска FlipCTL загрузите диск Flipper OS.');return;}
     say('guest-result','Файл сохранён. Запуск в FlipCTL…');
-    try{await port.openWhenReady(file.name);say('guest-result','FlipCTL открыл '+file.name);}
+    try{await port.openWhenReady(file.name);say('guest-result','FlipCTL принял запрос запуска · '+file.name);}
     catch(e){say('guest-result','Сохранено в /home/user/Apps. '+e.message);}
   }catch(e){say('guest-result',e.message);}finally{uploading=false;controls();$('guest-progress').hidden=true;$('guest-file').value='';}
 }
-$('guest-pick').onclick=()=>$('guest-file').click();$('guest-file').onchange=e=>install(e.target.files[0]);
-for(const type of ['dragover','drop','dragleave'])$('firmware-app').addEventListener(type,e=>{e.preventDefault();$('firmware-app').classList.toggle('drag',type==='dragover');if(type==='drop')install(e.dataTransfer.files[0]);});
+$('guest-pick').onclick=()=>$('guest-file').click();$('guest-file').onchange=e=>receiveFile(e.target.files[0]);
+$('guest-example').onclick=async()=>{
+  let file;
+  uploading=true;controls();say('guest-result','Загрузка Hello World…');
+  try{file=await helloExample();}catch(e){say('guest-result',e.message);}
+  finally{uploading=false;controls();}
+  if(file)await receiveFile(file);
+};
+for(const type of ['dragover','drop','dragleave'])$('firmware-app').addEventListener(type,e=>{e.preventDefault();$('firmware-app').classList.toggle('drag',type==='dragover');if(type==='drop')receiveFile(e.dataTransfer.files[0]);});
 addEventListener('beforeunload',e=>{if(running||importing){e.preventDefault();e.returnValue='';}});
 load();
