@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+set -eu
+# A cold browser can outlast startplasma's X11 startup timeout.
+if ! runuser -u user -- env DISPLAY=:1 xrandr --current >/dev/null 2>&1; then
+    if ! ps -C Xtigervnc -o stat= | grep -qv "^[[:space:]]*Z"; then
+        nohup /usr/local/sbin/start-kde-profile >>/tmp/kde.log 2>&1 </dev/null &
+    fi
+    exit 0
+fi
+nohup runuser -u user -- env HOME=/home/user DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1000 \
+    XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 \
+    QT_QUICK_BACKEND=software QT_XCB_GL_INTEGRATION=none QT_X11_NO_MITSHM=1 \
+    LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=N /bin/bash -c '
+    exec 9>"$XDG_RUNTIME_DIR/flipper-plasma.lock"
+    flock -n 9 || exit 0
+    ps -C plasmashell -o stat= | grep -qv "^[[:space:]]*Z" && exit 0
+    unset DBUS_SESSION_BUS_ADDRESS
+    for process in plasma_session startplasma-x11 kded6; do
+        pid=$(pgrep -u "$(id -u)" -xo "$process") || continue
+        bus=$(tr "\0" "\n" </proc/"$pid"/environ | sed -n "s/^DBUS_SESSION_BUS_ADDRESS=//p" | head -1)
+        if [ -n "$bus" ]; then export DBUS_SESSION_BUS_ADDRESS="$bus"; break; fi
+    done
+    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+        DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
+        export DBUS_SESSION_BUS_ADDRESS
+    fi
+    if ! pgrep -x kwin_x11 >/dev/null; then kwin_x11 --replace & fi
+    pkill -u "$(id -u)" -x ksplashqml || true
+    exec plasmashell --replace
+    ' >>/tmp/kde-recover.log 2>&1 </dev/null &

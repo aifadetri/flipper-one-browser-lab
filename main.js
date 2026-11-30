@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import {connectDesktop, disconnectDesktop, desktopMessage} from './desktop.js';
-import {validateApp} from './lab-apps.js';
+import {validateApp,helloExample} from './lab-apps.js';
 const $ = id => document.getElementById(id);
 const supported = typeof WebAssembly.Suspending === 'function';
 const requests = new Map(), operations = new Map();
@@ -23,7 +23,7 @@ function controls() {
   $('lab-controls').disabled = !ready || locked;
   $('display').disabled = profile !== 'kde';
   $('detach').disabled = locked || !ready;
-  $('pick-app').disabled = !supported || locked;
+  $('try-app').disabled = $('pick-app').disabled = !supported || locked || Boolean(queuedFile);
   $('zoom').disabled=$('panel-png').disabled=!ready || currentPage!=='/';
   $('desktop-png').disabled=!ready || monitor==='off';
   for(const n of ['test-disk','backup','restore'])$(n).disabled=locked || !supported;
@@ -125,7 +125,7 @@ function setEquipment(s) {
   $('monitor-port').textContent = monitor === 'usb-c' ? 'USB-C 1 · DisplayPort' : 'HDMI';
   if (!show) {disconnectDesktop();return;}
   if (!hadScreen) {
-    $('monitor-status').textContent = 'Подключение KDE…';
+    $('monitor-status').textContent = 'Запуск KDE Plasma…';
     connectDesktop($('desktop'),worker,text => {$('monitor-status').textContent = text;});
   }
 }
@@ -217,6 +217,13 @@ async function receive(file) {
   finally{busy=false;queuedFile=null;$('app-progress').hidden=true;$('app-file').value='';controls();}
 }
 $('pick-app').onclick=()=>$('app-file').click();$('app-file').onchange=e=>receive(e.target.files[0]);
+$('try-app').onclick=async()=>{
+  let file;
+  busy=true;controls();result('app-result','Загрузка Hello World…');
+  try{file=await helloExample();}catch(e){result('app-result',e.message,true);}
+  finally{busy=false;controls();}
+  if(file)await receive(file);
+};
 window.flipperDrop = files => {
   if(files.length===1)receive(files[0]);else result('app-result','Перетащите одно приложение за раз.',true);
 };

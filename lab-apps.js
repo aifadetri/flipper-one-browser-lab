@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: MIT
 export const maxAppSize = 128 * 1024 * 1024;
 
+export async function helloExample() {
+  const name='hello-aarch64.fap.AppImage';
+  const response=await fetch(new URL('./examples/hello/'+name,import.meta.url));
+  if(!response.ok)throw Error('Не удалось скачать Hello World');
+  const bytes=await response.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash!=='3016b901ac62073c1445ac015f7eb7392d8c2544008ed78385b858ad6e88dd72')throw Error('Контрольная сумма Hello World не совпала с каталогом Flipper.');
+  return new File([bytes],name);
+}
+
 export function validateApp(file) {
   const name = file?.name || '';
   if (!/^[\p{L}\p{N}][\p{L}\p{N} _.()+-]*\.(?:AppImage|fap\.(?:py|js|lua|sh))$/u.test(name) || new TextEncoder().encode(name).length > 180)

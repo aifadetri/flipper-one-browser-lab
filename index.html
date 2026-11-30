@@ -17,8 +17,8 @@
  </section>
  <div class="below"><span>Стрелки · Enter · Esc для Flipper. Щёлкните по нужному экрану для ввода.</span><span id="frames">256 × 144</span></div>
  <section class="lab-tools" aria-label="Инструменты стенда">
-  <div class="tool-card upload-card" id="drop"><h2>Проверить приложение</h2><p>Перетащите сюда ARM64 AppImage или скрипт .fap. Файл появится в Apps/Local и откроется на экране Flipper.</p>
-   <input type="file" id="app-file" accept=".AppImage,.py,.js,.lua,.sh" hidden><button id="pick-app" disabled>Выбрать приложение</button><progress id="app-progress" hidden max="1" value="0"></progress><output id="app-result" aria-live="polite"></output><a class="example" href="https://github.com/flipperdevices/flipctl-apps/releases/download/apps/hello-aarch64.fap.AppImage">Скачать Hello World для проверки</a>
+  <div class="tool-card upload-card" id="drop"><h2>Проверить приложение</h2><p>Перетащите ARM64 AppImage или скрипт Flipper, например .fap.py. Стенд включится, добавит файл в Apps/Local и запустит его на встроенном экране.</p>
+   <input type="file" id="app-file" accept=".AppImage,.py,.js,.lua,.sh" hidden><div class="actions"><button id="pick-app" disabled>Выбрать приложение</button><button id="try-app" disabled>Запустить Hello World</button></div><progress id="app-progress" hidden max="1" value="0"></progress><output id="app-result" aria-live="polite"></output>
   </div>
   <fieldset id="lab-controls" class="tool-card" disabled><legend>Виртуальное оборудование</legend><div class="hardware-grid">
    <label>Монитор<select id="display"><option value="off">Отключён</option><option value="hdmi">HDMI</option><option value="usb-c">USB-C 1 · DisplayPort</option></select></label>
