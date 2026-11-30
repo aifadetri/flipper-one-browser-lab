@@ -57,10 +57,12 @@ async function boot(){
  send('storage',{persistent:dataDisk.persistent,backend:'opfs'});
  vm.onOutput(b=>send('console',{text:new TextDecoder().decode(b)}));
  vm.exited.then(result=>{clearInterval(saveTimer);send('exited',{result});});
+ send('phase',{text:'Запуск Linux · чтение образа'});
+ // The first guest command can wait on the image downloads that bring Linux up.
  const runtimes=await vm.exec('/bin/sh',['-c',`
  if [ -x /usr/bin/sway ] && [ -f /var/lib/flipper-web/wayland-v2 ]; then echo sway; fi
  if [ -r /opt/flipper-web/mesa/lib/libEGL.so.1 ] && [ -f /var/lib/flipper-web/mesa-softpipe-v1 ]; then echo mesa; fi
- `]);
+ `],{timeout:180000});
  if(runtimes.exitCode!==0)throw Error('Не удалось проверить установленную среду приложений: '+runtimes.stderr);
  const installed=runtimes.stdout.split('\n');
  const apps=installed.includes('sway')?null:checkedRuntime('app-runtime-v1.tar.gz','45215ef23057180bec97de6ff8f2118a5e1d399262f2702ddfdbad744bf50a9b');
