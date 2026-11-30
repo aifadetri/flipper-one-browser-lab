@@ -1,0 +1,5 @@
+{
+  "kernelDirectory": "https://dl-linux-images.flipp.dev/linux-mainline/linux=3688a6740e1116a5fe9d1d0f7556691d45a31a10__scripts=1fc78e2f003b8b75e52722507b5697582855ec90/",
+  "deb": "https://dl-linux-images.flipp.dev/linux-mainline/linux=3688a6740e1116a5fe9d1d0f7556691d45a31a10__scripts=1fc78e2f003b8b75e52722507b5697582855ec90/linux-image-7.4.0-rc4-g3688a6740e11_7.4.0~rc4-g3688a6740e11-1_arm64.deb",
+  "sha256": "f78933a812fdcd87709fe3e10d3cb9eb0009d61ca8f586ff9405f28f1f2cd171"
+}

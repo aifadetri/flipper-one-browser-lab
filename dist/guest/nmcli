@@ -1,0 +1,122 @@
+#!/bin/bash
+# FlipCTL 862 uses this portion of nmcli on images without NetworkManager.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+run=/run/flipper-lab
+ctl=/usr/local/sbin/flipper-lab
+read_state() {
+  ethernet=0 wifi=off charging=0 battery=0 display=off radio=1 wwan=1 peer=off
+  if [[ -r $run/state ]]; then
+    read -r ethernet wifi charging battery display radio wwan peer < "$run/state"
+    peer=${peer:-off}
+  fi
+  case $wifi in lab) station='Flipper Lab';; guest) station='Flipper Guest';; *) station=;; esac
+  if [[ $ethernet == 1 || $wifi == guest ]]; then
+    connectivity=unknown
+    if [[ -r $run/connectivity ]]; then read -r connectivity < "$run/connectivity"; fi
+  elif [[ $wifi == lab ]]; then connectivity=limited; else connectivity=none; fi
+}
+profile_id() { case "$1" in 'Flipper Lab') echo lab;; 'Flipper Guest') echo guest;; *) return 10;; esac; }
+call_lab() { if ((EUID == 0)); then exec "$ctl" "$@"; else exec sudo -n -- "$ctl" "$@"; fi; }
+switch_name() { if [[ $1 == 1 ]]; then echo enabled; else echo disabled; fi; }
+details() {
+  local name=$1 id auto=yes dev=wlan0
+  if [[ $name == Wired ]]; then
+    [[ $ethernet == 1 ]] || return 10
+    dev=eth0
+    printf 'connection.id:Wired\nconnection.type:802-3-ethernet\nipv4.method:auto\n'
+  elif [[ $name == 'Laptop ETH1' || $name == 'Laptop USB' ]]; then
+    if [[ $name == 'Laptop ETH1' && $peer == eth1 ]]; then dev=eth1
+    elif [[ $name == 'Laptop USB' && $peer == usb ]]; then dev=flipusb0
+    else return 10; fi
+    printf 'connection.id:%s\nconnection.type:802-3-ethernet\nipv4.method:manual\n' "$name"
+  else
+    id=$(profile_id "$name") || return 10
+    [[ -e $run/saved-$id ]] || return 10
+    [[ ! -e $run/manual-$id ]] || auto=no
+    printf 'connection.id:%s\nconnection.type:802-11-wireless\nconnection.autoconnect:%s\n802-11-wireless.ssid:%s\n802-11-wireless-security.key-mgmt:none\nipv4.method:auto\nipv6.method:disabled\n' "$name" "$auto" "$name"
+    [[ $wifi == "$id" ]] || return 0
+  fi
+  device_info "$dev"
+}
+device_info() {
+  local dev=$1 state=disconnected gateway dns
+  case "$dev" in eth0|wlan0|eth1|flipusb0) ;; *) return 10;; esac
+  if [[ $dev == eth0 && $ethernet == 1 || $dev == wlan0 && $wifi != off ||
+        $dev == eth1 && $peer == eth1 || $dev == flipusb0 && $peer == usb ]]; then state=connected; fi
+  if [[ $state == connected ]]; then printf 'GENERAL.STATE:100 (connected)\n'; else printf 'GENERAL.STATE:30 (disconnected)\n'; fi
+  ip -o -4 addr show "$dev" | awk '{printf "IP4.ADDRESS[%d]:%s\n",NR,$4}'
+  ip -o -6 addr show "$dev" scope global | awk '{printf "IP6.ADDRESS[%d]:%s\n",NR,$4}'
+  gateway=$(ip -4 route show default dev "$dev" | awk 'NR==1 {print $3}')
+  if [[ -n $gateway ]]; then
+    printf 'IP4.GATEWAY:%s\nipv4.gateway:%s\n' "$gateway" "$gateway"
+    dns=$(awk '$1=="nameserver"{print $2;exit}' /etc/resolv.conf)
+    [[ -z $dns ]] || printf 'IP4.DNS[1]:%s\nipv4.dns:%s\n' "$dns" "$dns"
+  fi
+}
+fields=
+while (($#)); do
+  case "$1" in
+    -t|--terse|--show-secrets) shift;;
+    -f|--fields) fields=${2:?expected fields}; shift 2;;
+    *) break;;
+  esac
+done
+read_state
+case "${1:-} ${2:-}" in
+  'general ')
+    case $fields in
+      CONNECTIVITY) echo "$connectivity";;
+      CONNECTIVITY,WIFI,WWAN|'') printf '%s:%s:%s\n' "$connectivity" "$(switch_name "$radio")" "$(switch_name "$wwan")";;
+      *) exit 2;;
+    esac;;
+  'monitor ')
+    previous="$ethernet $wifi $radio $wwan $connectivity $peer"
+    while sleep 1; do
+      read_state
+      current="$ethernet $wifi $radio $wwan $connectivity $peer"
+      if [[ $previous != "$current" ]]; then echo 'network changed'; previous=$current; fi
+    done;;
+  'radio all'|'radio wifi') call_lab radio "$2" "${3:?expected on or off}";;
+  'device wifi')
+    case ${3:-list} in
+      rescan) [[ $radio == 1 ]];;
+      list) [[ $radio == 1 ]] || exit 0; printf '%s\n' 'Flipper Lab:86:--' 'Flipper Guest:68:--';;
+      connect) call_lab wifi "$(profile_id "${4:-}")";;
+      *) exit 2;;
+    esac;;
+  'device show') device_info "${3:-}";;
+  'device '|'device status')
+    if [[ $fields == DEVICE,TYPE ]]; then printf 'eth0:ethernet\neth1:ethernet\nflipusb0:ethernet\nwlan0:wifi\n'; exit; fi
+    if [[ $ethernet == 1 ]]; then printf 'eth0:ethernet:connected:Wired:%s:none\n' "$connectivity"; else echo 'eth0:ethernet:disconnected::none:none'; fi
+    if [[ $wifi == off ]]; then echo 'wlan0:wifi:disconnected::none:none'
+    elif [[ $wifi == guest && $ethernet == 0 ]]; then printf 'wlan0:wifi:connected:%s:%s:none\n' "$station" "$connectivity"
+    else printf 'wlan0:wifi:connected:%s:limited:none\n' "$station"; fi
+    if [[ $peer == eth1 ]]; then echo 'eth1:ethernet:connected:Laptop ETH1:limited:none'; else echo 'eth1:ethernet:disconnected::none:none'; fi
+    if [[ $peer == usb ]]; then echo 'flipusb0:ethernet:connected:Laptop USB:limited:none'; else echo 'flipusb0:ethernet:disconnected::none:none'; fi;;
+  'connection show')
+    if [[ ${3:-} == --active ]]; then
+      [[ $ethernet != 1 ]] || echo 'eth0:Wired'
+      [[ -z $station ]] || printf 'wlan0:%s\n' "$station"
+      [[ $peer != eth1 ]] || echo 'eth1:Laptop ETH1'
+      [[ $peer != usb ]] || echo 'flipusb0:Laptop USB'
+    elif [[ -n ${3:-} ]]; then
+      if [[ $fields == ipv4.method ]]; then
+        if [[ $3 == 'Laptop ETH1' || $3 == 'Laptop USB' ]]; then echo 'ipv4.method:manual'; else echo 'ipv4.method:auto'; fi
+      else details "$3"; fi
+    else
+      [[ ! -e $run/saved-lab ]] || echo 'Flipper Lab:802-11-wireless'
+      [[ ! -e $run/saved-guest ]] || echo 'Flipper Guest:802-11-wireless'
+      [[ $ethernet != 1 ]] || echo 'Wired:802-3-ethernet'
+    fi;;
+  'connection down')
+    id=$(profile_id "${3:-}")
+    [[ $wifi == "$id" ]] || exit 10
+    call_lab wifi off;;
+  'connection up') call_lab wifi "$(profile_id "${3:-}")";;
+  'connection delete') call_lab forget "$(profile_id "${3:-}")";;
+  'connection modify')
+    [[ ${4:-} == connection.autoconnect ]] || exit 2
+    call_lab autoconnect "$(profile_id "${3:-}")" "${5:-}";;
+  *) echo 'Unsupported command for the virtual Flipper network.' >&2; exit 2;;
+esac

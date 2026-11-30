@@ -1,0 +1,17 @@
+kwin 4:6.3.6-1+deb13u1
+https://deb.debian.org/debian/pool/main/k/kwin/kwin_6.3.6-1+deb13u1.dsc  SHA256 d669483d24acc6f4ae93544dc008a864a47223e8278e72351c11c2714e370023
+https://deb.debian.org/debian/pool/main/k/kwin/kwin_6.3.6.orig.tar.xz  SHA256 27f2205f06d58f1d1f480d2a94ae24022c2f95b9c1fdc5a549f8e143713fce12
+https://deb.debian.org/debian/pool/main/k/kwin/kwin_6.3.6.orig.tar.xz.asc  SHA256 d5828ad8ac94bfdf10a7bc8e05a335064d3be3e548cf86fbcb89e645aa4b35eb
+https://deb.debian.org/debian/pool/main/k/kwin/kwin_6.3.6-1+deb13u1.debian.tar.xz  SHA256 90e678b292f0017a47362cb4876c99516d5e18148bcda728d68f773bfcac8e84
+
+musl 1.2.5-3.1~deb13u1
+https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5-3.1~deb13u1.dsc  SHA256 972970614ed9159b04343b7f85bdf16f565b4a903f05d97e57dc730c7b0b8066
+https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz  SHA256 a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz.asc  SHA256 d9030116fd03e4acfa0b665a13a5de46110296b4e30bb8e67be1f08af29f6306
+https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5-3.1~deb13u1.debian.tar.xz  SHA256 46fdfb271edc2f035d8d4063ff2e299734409693e781e69e4b77e0a9a495072e
+
+tigervnc 1.15.0+dfsg-2.1~deb13u1
+https://deb.debian.org/debian/pool/main/t/tigervnc/tigervnc_1.15.0+dfsg-2.1~deb13u1.dsc  SHA256 0cc8728e849eac81cc6e41511fbf03b7d3df9aedfc5469e8268640aff4eef12d
+https://deb.debian.org/debian/pool/main/t/tigervnc/tigervnc_1.15.0+dfsg.orig.tar.xz  SHA256 aff2da93470f207df00d928738485b61a5bfa14dd8af509d4e104a04dfc884ee
+https://deb.debian.org/debian/pool/main/t/tigervnc/tigervnc_1.15.0+dfsg-2.1~deb13u1.debian.tar.xz  SHA256 8f778eea93946622964c3e9cf5f6aeb28cb385fc8099b61b8b67226141fd7739
+

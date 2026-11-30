@@ -1,0 +1,275 @@
+{
+  "index": "https://dl-linux-images.flipp.dev/full-img/manifest.json",
+  "builds": [
+    {
+      "build": 2507,
+      "built": "2026-11-30T01:17:10Z",
+      "size": 2109934954,
+      "sha256": "84860cd7a35c3a1af263921c59092e0ae8126f10b3d3c76e0dce47cb4307fb25",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2507/debian-512-flipper-one-2507.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2507/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2507"
+    },
+    {
+      "build": 2506,
+      "built": "2026-11-29T01:17:20Z",
+      "size": 2109934952,
+      "sha256": "a68af5e6ac3d659c57713f064b7956f1368fdb6fdaa799149a11edb3c7d5a24a",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2506/debian-512-flipper-one-2506.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2506/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2506"
+    },
+    {
+      "build": 2505,
+      "built": "2026-11-28T01:17:18Z",
+      "size": 2109934953,
+      "sha256": "89435c7d13257338164bbdcdb9de07479b34befe70ae014f5c0ce2a953563497",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2505/debian-512-flipper-one-2505.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2505/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2505"
+    },
+    {
+      "build": 2504,
+      "built": "2026-11-27T01:17:17Z",
+      "size": 2114371192,
+      "sha256": "f2a59fdb5cc5cbd9df3ad0025457d5695daef1b7594618161be1a43c14773cf9",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2504/debian-512-flipper-one-2504.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2504/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2504"
+    },
+    {
+      "build": 2503,
+      "built": "2026-11-26T01:17:14Z",
+      "size": 2092665863,
+      "sha256": "3253ddf2d8867eb2f0a05fc146e68cfd9520de98d05d5f8dfc29158b5bb314ed",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2503/debian-512-flipper-one-2503.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2503/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2503"
+    },
+    {
+      "build": 2502,
+      "built": "2026-11-25T01:17:22Z",
+      "size": 2032547587,
+      "sha256": "136c8224d6eb350389da5a8dfd32f7c8b1da69d27719176cb71e20fe779576d4",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2502/debian-512-flipper-one-2502.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2502/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2502"
+    },
+    {
+      "build": 2501,
+      "built": "2026-11-24T01:37:18Z",
+      "size": 2038600759,
+      "sha256": "6b131a3b1e14c23f75e8408fdcd723b00de58b39068bcf70ed6dcc47b92ad306",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2501/debian-512-flipper-one-2501.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2501/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2501"
+    },
+    {
+      "build": 2500,
+      "built": "2026-11-23T01:17:08Z",
+      "size": 1992161691,
+      "sha256": "cd8efe2ffba57526d4310bc9018c491752916bc34c3b70810e1d3ddc5ff6abdf",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2500/debian-512-flipper-one-2500.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2500/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2500"
+    },
+    {
+      "build": 2499,
+      "built": "2026-11-22T01:17:10Z",
+      "size": 1992161692,
+      "sha256": "815221e5d05690838988a195962d536e9f8b94cb94c550b3ad9413c02f534c1f",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2499/debian-512-flipper-one-2499.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2499/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2499"
+    },
+    {
+      "build": 2498,
+      "built": "2026-11-21T01:17:11Z",
+      "size": 1992161696,
+      "sha256": "e7655414bc7c702a6cde20b7fcec0a9565466ebede48c9770f848e61ba17de63",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2498/debian-512-flipper-one-2498.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2498/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2498"
+    },
+    {
+      "build": 2497,
+      "built": "2026-11-20T01:17:14Z",
+      "size": 1989541742,
+      "sha256": "94eb556e3be10acdddf09a2822c805f9a0d8787938839fae57d07124413a27eb",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2497/debian-512-flipper-one-2497.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2497/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2497"
+    },
+    {
+      "build": 2496,
+      "built": "2026-11-19T01:37:16Z",
+      "size": 2029660469,
+      "sha256": "6dfbfa85e0bd798dd5ec54a6e8123211496b2bdf7388bb4b77bd789d6d1ac13b",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2496/debian-512-flipper-one-2496.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2496/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2496"
+    },
+    {
+      "build": 2495,
+      "built": "2026-11-18T01:17:18Z",
+      "size": 2030177303,
+      "sha256": "f891775e14b9355ca0d6f4e349d26a750a2b8f6cd05b36e53037b5d13093c48f",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2495/debian-512-flipper-one-2495.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2495/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2495"
+    },
+    {
+      "build": 2494,
+      "built": "2026-11-17T01:17:20Z",
+      "size": 2029389991,
+      "sha256": "0bcc7666fe2ee933e1a929270527f45e75e16312856b97040a50f0945f44f34f",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2494/debian-512-flipper-one-2494.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2494/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2494"
+    },
+    {
+      "build": 2493,
+      "built": "2026-11-16T01:17:19Z",
+      "size": 2028032616,
+      "sha256": "b46ef23a535d672bba09b24dc2a3ad6fba38779899ebd83b02b82edb47eb2f16",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2493/debian-512-flipper-one-2493.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2493/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2493"
+    },
+    {
+      "build": 2492,
+      "built": "2026-11-15T01:17:17Z",
+      "size": 2028032617,
+      "sha256": "86abc045630b4bc0c8b302628ac8aaad4cb33ed83d19bcd787bb2528268fd879",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2492/debian-512-flipper-one-2492.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2492/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2492"
+    },
+    {
+      "build": 2491,
+      "built": "2026-11-14T01:17:21Z",
+      "size": 2028032618,
+      "sha256": "7818f0e598bd4a3fd2eaa6d88c3401032bf4c65cf9e09be277d4aef65b732016",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2491/debian-512-flipper-one-2491.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2491/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2491"
+    },
+    {
+      "build": 2490,
+      "built": "2026-11-13T01:17:25Z",
+      "size": 2028955452,
+      "sha256": "2c17887f2966766fd4b9e3c79b0be763ff1ec479354346d110e6c25b9768de55",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2490/debian-512-flipper-one-2490.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2490/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2490"
+    },
+    {
+      "build": 2489,
+      "built": "2026-11-12T01:17:51Z",
+      "size": 2028847496,
+      "sha256": "78f138c268c511d2d87923124653a5001aa3274d6d1219a81e6fcc6f59d2884a",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2489/debian-512-flipper-one-2489.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2489/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2489"
+    },
+    {
+      "build": 2488,
+      "built": "2026-11-11T01:17:18Z",
+      "size": 1993868803,
+      "sha256": "8429a6dc52a013c0df5bc71e8ed35e692977135efbc5e48dce1b73b58905b3d3",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2488/debian-512-flipper-one-2488.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2488/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2488"
+    },
+    {
+      "build": 2487,
+      "built": "2026-11-10T01:17:44Z",
+      "size": 2044727164,
+      "sha256": "e9006da3d51fbf838d1b941b09da8a5df3557c2479d9da1efd6006448cdb1750",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2487/debian-512-flipper-one-2487.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2487/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2487"
+    },
+    {
+      "build": 2486,
+      "built": "2026-11-09T01:17:14Z",
+      "size": 2027291333,
+      "sha256": "8db22f9f3c54686c5903194dfeb1f590d263a54d16bd3734e0cd5a301b5c35dc",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2486/debian-512-flipper-one-2486.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2486/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2486"
+    },
+    {
+      "build": 2485,
+      "built": "2026-11-08T01:38:16Z",
+      "size": 2027291336,
+      "sha256": "222b81f078ea96fe3e832f76e700fcdae3fd10b192b2b1e36c7d2e9749bb4154",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2485/debian-512-flipper-one-2485.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2485/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2485"
+    },
+    {
+      "build": 2484,
+      "built": "2026-11-07T01:17:22Z",
+      "size": 2020019982,
+      "sha256": "897a236d6a34e4f565d9d32e5eb755b20fa7f0f2dca7bf2befbe53ca7d09ccce",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2484/debian-512-flipper-one-2484.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2484/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2484"
+    },
+    {
+      "build": 2483,
+      "built": "2026-11-06T01:17:27Z",
+      "size": 2022861854,
+      "sha256": "8cdba93597beb86e3fd28eeb86e0f9251eb6142d7a1b811b322c6fbb3e651dad",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2483/debian-512-flipper-one-2483.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2483/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2483"
+    },
+    {
+      "build": 2482,
+      "built": "2026-11-05T01:17:19Z",
+      "size": 1988737224,
+      "sha256": "0def1b65726a0a5467e243df5768ddbe91123f721258405a297e2ca624ac3c34",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2482/debian-512-flipper-one-2482.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2482/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2482"
+    },
+    {
+      "build": 2481,
+      "built": "2026-11-04T01:37:11Z",
+      "size": 2030150539,
+      "sha256": "aa4546e10fb5e4eff6a7ee31cb9ca4ef2175084a260fa4b109599ab2a2fd23ca",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2481/debian-512-flipper-one-2481.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2481/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2481"
+    },
+    {
+      "build": 2480,
+      "built": "2026-11-03T01:17:14Z",
+      "size": 1998927005,
+      "sha256": "fbfc877fddbaae727d077c7d2c3a647739154fdfc316d375040a32bf9081ba0c",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2480/debian-512-flipper-one-2480.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2480/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2480"
+    },
+    {
+      "build": 2479,
+      "built": "2026-11-02T01:17:11Z",
+      "size": 2028585952,
+      "sha256": "0c860b2a03cd3bbc5343d9335df779ad4978e82faee82184c8383f1cdce08d62",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2479/debian-512-flipper-one-2479.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2479/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2479"
+    },
+    {
+      "build": 2478,
+      "built": "2026-11-01T01:17:07Z",
+      "size": 2028585955,
+      "sha256": "5707019b43d1e5256a4ff03e20bdc788b713de40563d6a766b100a5d5e690c3b",
+      "url": "https://dl-linux-images.flipp.dev/full-img/2478/debian-512-flipper-one-2478.img.zst",
+      "manifest": "https://dl-linux-images.flipp.dev/full-img/2478/manifest.json",
+      "source": "https://linux-images.flipp.dev/#/builders/9/builds/2478"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Flipper One · Browser Lab</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><a class="brand" href="./" aria-label="Flipper One Browser Lab"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="5" width="32" height="24" rx="7" fill="#ff8200"/><rect x="6" y="11" width="14" height="10" rx="2" fill="#11151b"/><path d="M26 12v9m-4-4.5h8" stroke="#11151b" stroke-width="2.5"/></svg><span>Flipper One <small>Browser Lab</small></span></a><div id="status" role="status">Выключен</div></header>
+<main>
+ <section class="toolbar" aria-label="Управление системой"><h1>Лаборатория Flipper One</h1><div class="actions">
+  <button id="home" disabled>Устройство</button><button id="apps" disabled>Приложения</button><button id="terminal" aria-expanded="false">Терминал</button><button id="save" disabled>Сохранить</button><button id="stop" disabled>Выключить</button><button id="start" class="primary" disabled>Включить</button>
+ </div></section>
+ <section class="profiles" aria-label="Система для запуска"><div class="profile-buttons"><button id="profile-flipper" aria-pressed="false">Flipper</button><button id="profile-kde" aria-pressed="true">Flipper + KDE</button></div><p id="profile-description"></p><a class="firmware-link" href="firmware.html">Загрузить прошивку ARM64</a></section>
+ <section id="screens" aria-label="Экраны виртуального устройства">
+  <div class="machine" id="handheld">
+   <div id="boot"><div class="boot-icon" aria-hidden="true">F<span>1</span></div><h2 id="boot-title">Запустить Flipper One</h2><p id="boot-detail">Выберите профиль и нажмите «Включить».</p><div class="progress"><div id="bar"></div></div><div class="download-row"><span id="download">Образ загружается по мере чтения</span><span id="kernel"></span></div></div>
+   <iframe id="device" title="Встроенный экран и кнопки Flipper One" hidden></iframe>
+  </div>
+  <section id="monitor" hidden aria-label="Внешний монитор"><div class="monitor-head"><strong id="monitor-port">HDMI</strong><span id="monitor-status" role="status"></span><button id="detach" title="Отключить виртуальный кабель">Отключить</button></div><div id="desktop" aria-label="Рабочий стол KDE Plasma"></div></section>
+ </section>
+ <div class="below"><span>Стрелки · Enter · Esc для Flipper. Щёлкните по нужному экрану для ввода.</span><span id="frames">256 × 144</span></div>
+ <section class="lab-tools" aria-label="Инструменты стенда">
+  <div class="tool-card upload-card" id="drop"><h2>Проверить приложение</h2><p>Перетащите сюда ARM64 AppImage или скрипт .fap. Файл появится в Apps/Local и откроется на экране Flipper.</p>
+   <input type="file" id="app-file" accept=".AppImage,.py,.js,.lua,.sh" hidden><button id="pick-app" disabled>Выбрать приложение</button><progress id="app-progress" hidden max="1" value="0"></progress><output id="app-result" aria-live="polite"></output><a class="example" href="https://github.com/flipperdevices/flipctl-apps/releases/download/apps/hello-aarch64.fap.AppImage">Скачать Hello World для проверки</a>
+  </div>
+  <fieldset id="lab-controls" class="tool-card" disabled><legend>Виртуальное оборудование</legend><div class="hardware-grid">
+   <label>Монитор<select id="display"><option value="off">Отключён</option><option value="hdmi">HDMI</option><option value="usb-c">USB-C 1 · DisplayPort</option></select></label>
+   <label>Wi-Fi<select id="wifi"><option value="off">Выключен</option><option value="lab">Flipper Lab</option><option value="guest">Flipper Guest</option></select></label>
+   <label>Тестовый ноутбук<select id="peer"><option value="off">Кабель отключён</option><option value="eth1">ETH1 · Ethernet</option><option value="usb">USB Ethernet</option></select></label>
+   <span class="peer-address">HTTP узла<br><code>203.0.113.1:8080</code></span>
+   <label class="check"><input type="checkbox" id="ethernet" checked>Кабель Ethernet</label>
+   <label class="check"><input type="checkbox" id="charging">Зарядка USB-C</label>
+   <label class="battery">Батарея <output id="level">75%</output><input aria-label="Уровень заряда" id="battery" type="range" min="0" max="100" value="75"></label>
+  </div><output id="hardware-status" aria-live="polite"></output></fieldset>
+ </section>
+ <details class="test-files"><summary>Снимки для тестирования</summary><div class="actions"><button id="zoom" disabled aria-pressed="false">Увеличить экран Flipper</button><button id="panel-png" disabled>Экран Flipper в PNG</button><button id="desktop-png" disabled>Рабочий стол в PNG</button></div>
+ <p>Копия диска сохраняет приложения и файлы после выключения Linux. Восстановление создаёт отдельный диск.</p><div class="actions"><label for="test-disk">Диск профиля</label><select id="test-disk"></select><button id="backup">Скачать копию диска</button><button id="restore">Восстановить из файла</button><input id="restore-file" type="file" accept=".f1disk" hidden></div><output id="disk-result" aria-live="polite"></output></details>
+ <div class="session-info"><span id="network-info">Сетевой шлюз ожидает запуска</span><span id="storage-info" role="status">Сохранения хранятся в этом браузере</span></div>
+ <footer><p>FlipCTL из Flipper OS build 862 · Debian ARM64 · KDE Plasma 6.3</p><a href="about.html">О сборке и исходниках</a></footer>
+</main>
+<aside id="console" hidden aria-label="Терминал Linux"><div class="console-head"><strong>Терминал и журнал Linux</strong><button id="close-console" aria-label="Закрыть терминал">Закрыть</button></div><pre id="log" tabindex="0"></pre><form id="command-form"><span>$</span><input id="command" aria-label="Команда Linux" placeholder="uname -a" autocomplete="off" spellcheck="false"><button type="submit">Выполнить</button></form></aside>
+<script type="module">import {isolate} from "./host-env.js"; await isolate(); await import("./main.js");</script></body></html>

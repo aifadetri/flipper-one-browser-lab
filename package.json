@@ -1,0 +1,1 @@
+{"name":"flipper-one-web-prototype","version":"0.1.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","start":"node server.mjs"},"dependencies":{"@noble/hashes":"2.0.1","@novnc/novnc":"1.7.0","fzstd":"0.1.1","unkernel":"0.3.0-261129-61519ce"},"devDependencies":{"esbuild":"^0.25.0"}}

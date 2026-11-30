@@ -1,0 +1,19 @@
+#!/bin/sh
+# Only GET/HEAD on the fixed virtual lab fixture. No shell or file endpoint.
+IFS=' ' read -r method path protocol || exit 0
+while IFS= read -r header; do
+  [ "${#header}" -gt 1 ] || break
+done
+case "$method $path" in
+  'GET /'|'HEAD /')
+    code='200 OK'
+    body="{\"network\":\"$1\",\"service\":\"Flipper One network fixture\"}"
+    if [ "$1" = laptop ]; then
+      netdev=$(/usr/sbin/ip -4 -o addr | awk '$4 == "203.0.113.1/30" {sub(/@.*/,"",$2); print $2; exit}')
+      case "$netdev" in eth0) port=eth1;; usb0) port=usb;; *) port=off;; esac
+      body="{\"network\":\"laptop\",\"port\":\"$port\",\"service\":\"Flipper One test laptop\"}"
+    fi;;
+  *) code='404 Not Found'; body='{"error":"unknown resource"}';;
+esac
+printf 'HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$code" "${#body}"
+[ "$method" = HEAD ] || printf '%s' "$body"

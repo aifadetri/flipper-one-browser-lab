@@ -1,0 +1,29 @@
+#!/bin/bash
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8
+exec </dev/hvc0 >/dev/hvc0 2>&1
+mkdir -p /run/user/1000 /run/dbus /tmp/.X11-unix /home/user/Apps /dev/shm /dev/pts
+chown user:user /run/user/1000 /home/user/Apps
+chmod 700 /run/user/1000
+chmod 1777 /tmp/.X11-unix
+mount -t tmpfs -o mode=1777 tmpfs /dev/shm
+mount -t devpts -o gid=5,mode=620 devpts /dev/pts
+ip link set lo up
+for nic in /sys/class/net/*; do
+    name=${nic##*/}
+    [ "$name" != lo ] && [ -e "$nic/device" ] || continue
+    ip link set "$name" up
+    /run/flipper-net/busybox udhcpc -f -O dns -i "$name" -s /run/quick-dhcp > /tmp/flipper-stock-dhcp.log 2>&1 &
+    break
+done
+dbus-uuidgen --ensure=/etc/machine-id
+dbus-daemon --system --fork
+/run/flipper-display-port &
+/run/flipper-app-port &
+setpriv --reuid=user --regid=user --init-groups -- env HOME=/home/user XDG_RUNTIME_DIR=/run/user/1000 WLR_RENDERER=pixman FLIPCTL_NO_GPU=1 LIBGL_ALWAYS_SOFTWARE=1 SDL_RENDER_DRIVER=software /usr/bin/flipctl --headless --remote 127.0.0.1:8899 --assets /usr/share/flipctl/assets/remote &
+if [ -x /run/stock-desktop/Xtigervnc ]; then
+    /run/stock-desktop/flipper-desktop-port &
+    setpriv --reuid=user --regid=user --init-groups -- /run/stock-desktop/desktop-session > /tmp/flipper-stock-plasma.log 2>&1 &
+fi
+echo "Stock firmware quick-panel session started"
+exec setsid /bin/bash -i

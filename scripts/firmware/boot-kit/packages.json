@@ -1,0 +1,22 @@
+{
+  "kernel": {
+    "url": "https://dl-linux-images.flipp.dev/linux-mainline/linux=3688a6740e1116a5fe9d1d0f7556691d45a31a10__scripts=1fc78e2f003b8b75e52722507b5697582855ec90/linux-image-7.4.0-rc4-g3688a6740e11_7.4.0~rc4-g3688a6740e11-1_arm64.deb",
+    "sha256": "f78933a812fdcd87709fe3e10d3cb9eb0009d61ca8f586ff9405f28f1f2cd171",
+    "member": "lib/modules"
+  },
+  "busybox": {
+    "url": "https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.37.0-6+b9_arm64.deb",
+    "sha256": "c833be48abfa16bc19c4966ec93e289ff1ce5d2f1476cad3a57bd105378cd15c",
+    "member": "usr/bin/busybox"
+  },
+  "kwin-x11": {
+    "url": "https://deb.debian.org/debian/pool/main/k/kwin/kwin-x11_6.3.6-1+deb13u1_arm64.deb",
+    "sha256": "05db74b4ad24fd669c25bf799eb0a2d6a3e566bb844d86bbc32e152b3dd2cc62",
+    "member": "usr/bin/kwin_x11"
+  },
+  "tigervnc-standalone-server": {
+    "url": "https://deb.debian.org/debian/pool/main/t/tigervnc/tigervnc-standalone-server_1.15.0+dfsg-2.1~deb13u1_arm64.deb",
+    "sha256": "c8d779857d98468b6748f8c87e46fd3b1cd63f89f2062c69809704efb1dc44ec",
+    "member": "usr/bin/Xtigervnc"
+  }
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "$1" in
+    bound|renew)
+        prefix=${mask:-}
+        if [ -z "$prefix" ]; then
+            prefix=$(printf '%s\n' "${subnet:-255.255.255.0}" | awk -F. '{n=0;for(i=1;i<=4;i++){v=$i;while(v>0){n+=v%2;v=int(v/2)}}print n}')
+        fi
+        ip -4 addr flush dev "$interface" scope global
+        ip -4 addr add "$ip/$prefix" dev "$interface"
+        for gateway in ${router:-}; do ip -4 route replace default via "$gateway" dev "$interface"; break; done
+        mkdir -p /run/systemd/resolve
+        dnsfile=/run/systemd/resolve/stub-resolv.conf
+        : > "$dnsfile.tmp"
+        for ns in ${dns:-}; do printf 'nameserver %s\n' "$ns" >> "$dnsfile.tmp"; done
+        mv -f "$dnsfile.tmp" "$dnsfile"
+        printf 'DHCP %s %s/%s (router %s)\n' "$interface" "$ip" "$prefix" "${router:-}" >/dev/hvc0
+        ;;
+    deconfig) ip -4 addr flush dev "$interface" scope global ;;
+esac
