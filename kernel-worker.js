@@ -15,10 +15,11 @@ async function disk(){
  const prefix=new URL(profile==='kde'?'kde/':'./',diskAssets).href;
  const manifest=await (await fetch(prefix+'disk.json')).json();
  const cache=new Map();let loaded=0;
+ const cacheReady=globalThis.caches?.open('flipper-one-images-v1').catch(()=>null);
  async function chunk(i){
   if(!cache.has(i))cache.set(i,(async()=>{
    const spec=manifest.chunks[i],url=prefix+spec.file+'?sha256='+spec.sha256;
-   const cacheStore=await globalThis.caches?.open('flipper-one-images-v1').catch(()=>null);
+   const cacheStore=await cacheReady;
    let res=await cacheStore?.match(url),cached=!!res;
    if(!res)res=await fetch(url);
    if(!res.ok)throw Error('Образ: HTTP '+res.status);
@@ -29,7 +30,7 @@ async function disk(){
     await cacheStore.delete(url);res=await fetch(url);if(!res.ok)throw Error('Образ: HTTP '+res.status);bytes=new Uint8Array(await res.arrayBuffer());
     if(!await valid(bytes))throw Error('Контрольная сумма образа не совпала');cached=false;
    }
-   if(cacheStore&&!cached)await cacheStore.put(url,new Response(bytes)).catch(()=>{});
+   if(cacheStore&&!cached)void cacheStore.put(url,new Response(bytes)).catch(()=>{});
    loaded+=bytes.length;send('disk-progress',{loaded,total:manifest.size});return bytes;
   })());return cache.get(i);
  }
@@ -41,9 +42,10 @@ async function boot(){
  if(vm)return;
  send('phase',{text:'Проверка WebAssembly'});
  if(typeof WebAssembly.Suspending!=='function')throw Error('В браузере нет JSPI. Откройте страницу в актуальном Chrome или Edge.');
- const distro=await disk();
  send('phase',{text:'Загрузка ядра Linux'});
- const kernel = await WebAssembly.compileStreaming(fetch(asset('./vendor/unkernel.wasm')));
+ const [distro,kernel]=await Promise.all([
+  disk(),WebAssembly.compileStreaming(fetch(asset('./vendor/unkernel.wasm')))
+ ]);
  send('phase',{text:'Открытие сохранённого диска'});
  try {
   dataDisk=await openDataDisk({name:diskName || defaultDisk(profile),version:'v1',backend:'opfs',template:bundledBoot(kernel).datadisk,waitMs:8000,log:text=>send('console',{text:text+'\n'})});
@@ -55,6 +57,15 @@ async function boot(){
  send('storage',{persistent:dataDisk.persistent,backend:'opfs'});
  vm.onOutput(b=>send('console',{text:new TextDecoder().decode(b)}));
  vm.exited.then(result=>{clearInterval(saveTimer);send('exited',{result});});
+ const runtimes=await vm.exec('/bin/sh',['-c',`
+ if [ -x /usr/bin/sway ] && [ -f /var/lib/flipper-web/wayland-v2 ]; then echo sway; fi
+ if [ -r /opt/flipper-web/mesa/lib/libEGL.so.1 ] && [ -f /var/lib/flipper-web/mesa-softpipe-v1 ]; then echo mesa; fi
+ `]);
+ if(runtimes.exitCode!==0)throw Error('Не удалось проверить установленную среду приложений: '+runtimes.stderr);
+ const installed=runtimes.stdout.split('\n');
+ const apps=installed.includes('sway')?null:checkedRuntime('app-runtime-v1.tar.gz','45215ef23057180bec97de6ff8f2118a5e1d399262f2702ddfdbad744bf50a9b');
+ const graphics=installed.includes('mesa')?null:checkedRuntime('mesa-runtime-v1.tar.gz','b16af20182bbabcb22ab3d089c21a72e856818ed08b82224b345e2be4516478d');
+ apps?.catch(()=>{});graphics?.catch(()=>{});
  if(profile==='kde'){
   // The browser owns the session. A new lab disk has no unlock password.
   const config=await vm.exec('/bin/sh',['-ec',`
@@ -64,8 +75,8 @@ if [ ! -e /home/user/.config/kscreenlockerrc ]; then
 fi`],{user:'root'});
   if(config.exitCode!==0)throw Error(config.stderr);
  }
- const appsInstalled=await prepareApps();
- const graphicsInstalled=await prepareGraphics();
+ if(apps)await prepareApps(apps);
+ if(graphics)await prepareGraphics(graphics);
  const startup=await vm.exec('/bin/sh',['-ec',`
 alive() { ps -C flipctl -o stat= | grep -qv '^[[:space:]]*Z'; }
 if [ "$1" = refresh ] && alive; then
@@ -74,7 +85,7 @@ if [ "$1" = refresh ] && alive; then
  if alive; then pkill -KILL -x flipctl; fi
 fi
 if ! alive; then nohup /usr/local/bin/start-flipper-web >/tmp/flipctl.log 2>&1 </dev/null & fi
-`,'startup',appsInstalled||graphicsInstalled?'refresh':'resume'],{user:'root'});
+`,'startup',apps||graphics?'refresh':'resume'],{user:'root'});
  if(startup.exitCode!==0)throw Error(startup.stderr);
  const devices=await initializeDevices();
  send('phase',{text:'Запуск FlipCTL'});
@@ -90,18 +101,20 @@ if ! alive; then nohup /usr/local/bin/start-flipper-web >/tmp/flipctl.log 2>&1 <
  await save();
  saveTimer=setInterval(()=>save().catch(e=>send('save-error',{error:e.message})),10000);
 }
-async function prepareApps(){
+async function checkedRuntime(name,expected){
+ const res=await fetch(asset('./assets/'+name));
+ if(!res.ok)throw Error('Не загрузился компонент '+name+' · HTTP '+res.status);
+ const compressed=await res.blob();
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await compressed.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==expected)throw Error('Контрольная сумма '+name+' не совпала');
+ return new Uint8Array(await new Response(compressed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+async function prepareApps(runtime){
  const version='wayland-v2';
- const check=await vm.exec('/bin/sh',['-c',`test -x /usr/bin/sway && test -f /var/lib/flipper-web/${version}`]);
- if(check.exitCode===0)return;
  send('phase',{text:'Подготовка запуска приложений · около 25 МБ'});
- const res=await fetch(asset('./assets/app-runtime-v1.tar.gz'));
- if(!res.ok)throw Error('Не удалось загрузить среду приложений: HTTP '+res.status);
- const bytes=new Uint8Array(await res.arrayBuffer());
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
- if(hash!=='45215ef23057180bec97de6ff8f2118a5e1d399262f2702ddfdbad744bf50a9b')throw Error('Контрольная сумма среды приложений не совпала');
+ const bytes=await runtime;
  send('phase',{text:'Установка среды приложений'});
- const tarArgs=['-xzf','-','-C','/'];
+ const tarArgs=['-xf','-','-C','/'];
  // KDE already uses the shared X11 libraries during its first boot.
  // Extract only missing files so xkbcomp never observes an unlinked library.
  if(profile==='kde')tarArgs.unshift('--skip-old-files');
@@ -116,19 +129,13 @@ sed -i 's/-- env HOME=/-- env SDL_AUDIODRIVER=dummy HOME=/' /usr/local/bin/start
 touch /var/lib/flipper-web/${version}
 `],{user:'root'});
  if(result.exitCode!==0)throw Error('Среда приложений не запустилась: '+result.stderr);
- send('console',{text:'Среда приложений установлена: '+result.stdout+'\n'});return true;
+ send('console',{text:'Среда приложений установлена: '+result.stdout+'\n'});
 }
-async function prepareGraphics(){
+async function prepareGraphics(runtime){
  const marker='/var/lib/flipper-web/mesa-softpipe-v1';
- const check=await vm.exec('/bin/sh',['-c',`test -r /opt/flipper-web/mesa/lib/libEGL.so.1 && test -f ${marker}`]);
- if(check.exitCode===0)return;
  send('phase',{text:'Подготовка графики Doom · около 5 МБ'});
- const res=await fetch(asset('./assets/mesa-runtime-v1.tar.gz'));
- if(!res.ok)throw Error('Не удалось загрузить графический драйвер: HTTP '+res.status);
- const bytes=new Uint8Array(await res.arrayBuffer());
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
- if(hash!=='b16af20182bbabcb22ab3d089c21a72e856818ed08b82224b345e2be4516478d')throw Error('Контрольная сумма графического драйвера не совпала');
- const unpack=await vm.exec('/bin/tar',['-xzf','-','-C','/'],{user:'root',input:bytes});
+ const bytes=await runtime;
+ const unpack=await vm.exec('/bin/tar',['-xf','-','-C','/'],{user:'root',input:bytes});
  if(unpack.exitCode!==0)throw Error('Не удалось установить графический драйвер: '+unpack.stderr);
  const result=await vm.exec('/bin/bash',['-lc',`set -eu
 if ! grep -q SDL_VIDEO_EGL_DRIVER /usr/local/bin/start-flipper-web; then
@@ -137,7 +144,7 @@ fi
 touch ${marker}
 `],{user:'root'});
  if(result.exitCode!==0)throw Error('Не удалось включить программную графику: '+result.stderr);
- send('console',{text:'Mesa Softpipe установлена. Графика SDL работает на процессоре.\n'});return true;
+ send('console',{text:'Mesa Softpipe установлена. Графика SDL работает на процессоре.\n'});
 }
 async function save(){
  if(saving)return saving;
