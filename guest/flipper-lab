@@ -1,0 +1,363 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+run=/run/flipper-lab
+switch=f1-switch
+self=/usr/local/sbin/flipper-lab
+bb=/run/kw-lower/bin/busybox
+state=$run/state
+pub=$run/class
+umask 022
+
+state_read() {
+  ethernet=1 wifi=off charging=0 battery=75 display=off radio=1 wwan=1 peer=off
+  if [[ -f $state ]]; then
+    read -r ethernet wifi charging battery display radio wwan peer < "$state"
+    peer=${peer:-off}
+  fi
+}
+write_state() {
+  printf '%s %s %s %s %s %s %s %s\n' "$ethernet" "$wifi" "$charging" "$battery" "$display" "$radio" "$wwan" "$peer" > "$run/state.tmp"
+  mv -f "$run/state.tmp" "$state"
+}
+status() {
+  state_read
+  local e=false c=false
+  [[ $ethernet != 1 ]] || e=true
+  [[ $charging != 1 ]] || c=true
+  printf '{"ethernet":%s,"wifi":"%s","charging":%s,"battery":%d,"display":"%s","peer":"%s"}\n' "$e" "$wifi" "$c" "$battery" "$display" "$peer"
+}
+# Distinct namespaces keep each fixture reachable only on its own access network.
+make_ap() {
+  local id=$1 ipaddr=$2 bridge=$3
+  local host="f1-$id" peer="ap-$id"
+  [[ -e /run/netns/$host ]] || ip netns add "$host"
+  if ! ip -n "$host" link show dev station >/dev/null 2>&1; then
+    ip -n "$switch" link add "$peer" type veth peer name station netns "$host"
+  fi
+  ip -n "$switch" link set "$peer" master "$bridge" up
+  ip -n "$host" link set lo up
+  ip -n "$host" addr replace "$ipaddr/30" dev station
+  ip -n "$host" link set station up
+  if ! ip netns exec "$host" ss -H -ltn 'sport = :8080' | grep -q .; then
+    # No shell input handler. nc starts this fixed, read-only HTTP responder for each request.
+    ip netns exec "$host" "$bb" nc -lk -s "$ipaddr" -p 8080 -e /usr/local/libexec/flipper-lab-http "$id" 9>&- </dev/null >/dev/null 2>&1 &
+  fi
+}
+provide_class() {
+  local name=$1 attr
+  if [[ -L /sys/class/net/$name ]]; then
+    rm "/sys/class/net/$name"
+  fi
+  mkdir -p "/sys/class/net/$name"
+  if [[ $name == flipusb0 ]]; then
+    # This is the USB *device* side of the cable. FlipCTL identifies a
+    # USB gadget from the canonical device path, not the netdev's name.
+    mkdir -p "$run/hardware/gadget"
+    [[ -e /sys/class/net/$name/device ]] || ln -s "$run/hardware/gadget" "/sys/class/net/$name/device"
+  else
+    mkdir -p "/sys/class/net/$name/device"
+  fi
+  for attr in "/sys/devices/virtual/net/$name"/*; do
+    [[ -e $attr || -L $attr ]] || continue
+    if [[ ! -e /sys/class/net/$name/${attr##*/} && ! -L /sys/class/net/$name/${attr##*/} ]]; then
+      ln -s "$attr" "/sys/class/net/$name/${attr##*/}"
+    fi
+  done
+}
+bootstrap() {
+  [[ ! -e $run/ready ]] || return 0
+  if [[ ! -e $run/lease ]]; then
+    /usr/lib/kw/net wait
+    local addr gw
+    addr=$(ip -4 -o addr show dev eth0 scope global | awk 'NR==1 {print $4}')
+    gw=$(ip -4 route show default dev eth0 | awk 'NR==1 {print $3}')
+    if [[ -z $addr || -z $gw ]]; then echo 'unkernel eth0 has no upstream lease' >&2; return 1; fi
+    printf '%s %s\n' "$addr" "$gw" > "$run/lease.new"
+    mv "$run/lease.new" "$run/lease"
+  fi
+  [[ -e /run/netns/$switch ]] || ip netns add "$switch"
+  if ! ip -n "$switch" link show dev uplink >/dev/null 2>&1; then
+    if ! ip -n "$switch" link show dev eth0 >/dev/null 2>&1; then
+      ip link set eth0 down
+      ip link set eth0 netns "$switch"
+    fi
+    ip -n "$switch" link set eth0 name uplink
+    ip -n "$switch" addr flush dev uplink
+  fi
+  local bridge name peer
+  for bridge in wired lab guest; do
+    ip -n "$switch" link show dev "$bridge" >/dev/null 2>&1 ||
+      ip -n "$switch" link add "$bridge" type bridge stp_state 0 forward_delay 0
+    ip -n "$switch" link set "$bridge" up
+  done
+  for name in eth0 wlan0; do
+    [[ $name == eth0 ]] && peer=wire || peer=air
+    if ! ip link show dev "$name" >/dev/null 2>&1; then
+      ip link add "$name" type veth peer name "$peer" netns "$switch"
+    fi
+    ip link set "$name" up
+  done
+  ip -n "$switch" link set wire master wired
+  make_ap lab 192.0.2.1 lab
+  make_ap guest 198.51.100.1 guest
+  # Traps prevent a request for an unplugged lab fixture leaking into the WAN.
+  for net in 192.0.2.0/30 198.51.100.0/30; do
+    ip route replace unreachable "$net" metric 32760
+  done
+  mkdir -p "$run/upper" "$run/work" "$pub"
+  mountpoint -q "$pub" || mount -t overlay -o "lowerdir=/sys/class,upperdir=$run/upper,workdir=$run/work" overlay "$pub"
+  mountpoint -q /sys/class || mount --bind "$pub" /sys/class
+  provide_class eth0
+  provide_class wlan0
+  mkdir -p /sys/class/net/wlan0/wireless /sys/class/power_supply/{BAT0,USB}
+  printf 'Battery\n' > /sys/class/power_supply/BAT0/type
+  printf 'USB\n' > /sys/class/power_supply/USB/type
+  touch "$run/ready"
+}
+bootstrap_laptop() {
+  [[ ! -f $run/laptop-ready ]] || return 0
+  local host=f1-laptop dev end
+  [[ -e /run/netns/$host ]] || ip netns add "$host"
+  ip -n "$host" link set lo up
+  for dev in eth1 flipusb0; do
+    [[ $dev == eth1 ]] && end=eth0 || end=usb0
+    if ! ip link show dev "$dev" >/dev/null 2>&1; then
+      ip link add "$dev" type veth peer name "$end" netns "$host"
+    fi
+    ip link set "$dev" up
+    provide_class "$dev"
+  done
+  ip route replace unreachable 203.0.113.0/30 metric 32760
+  if ! ip netns exec "$host" ss -H -ltn 'sport = :8080' | grep -q .; then
+    ip netns exec "$host" "$bb" nc -lk -p 8080 -e /usr/local/libexec/flipper-lab-http laptop 9>&- </dev/null >/dev/null 2>&1 &
+  fi
+  printf 'off\n' > "$run/peer"
+  touch "$run/laptop-ready"
+}
+configure_laptop() {
+  local selected=$1 dev end
+  for dev in eth1 flipusb0; do
+    [[ $dev == eth1 ]] && end=eth0 || end=usb0
+    ip -n f1-laptop link set "$end" down
+    ip -n f1-laptop addr del 203.0.113.1/30 dev "$end" 2>/dev/null || true
+    ip addr del 203.0.113.2/30 dev "$dev" 2>/dev/null || true
+  done
+  if [[ $selected != off ]]; then
+    if [[ $selected == eth1 ]]; then dev=eth1 end=eth0; else dev=flipusb0 end=usb0; fi
+    ip -n f1-laptop addr add 203.0.113.1/30 dev "$end"
+    ip -n f1-laptop link set "$end" up
+    ip addr add 203.0.113.2/30 dev "$dev"
+  fi
+  printf '%s\n' "$selected" > "$run/peer"
+}
+configure_net() {
+  local old_e=$1 old_w=$2 new_e=$3 new_w=$4 first=$5 wan oldwan addr gw bridge
+  read -r addr gw < "$run/lease"
+  oldwan=none
+  if [[ $old_e == 1 ]]; then oldwan=eth0; elif [[ $old_w == guest ]]; then oldwan=wlan0; fi
+  wan=none
+  if [[ $new_e == 1 ]]; then wan=eth0; elif [[ $new_w == guest ]]; then wan=wlan0; fi
+  if [[ $first == 1 || $wan != "$oldwan" ]]; then
+    local dev
+    for dev in eth0 wlan0; do
+      ip route del default via "$gw" dev "$dev" 2>/dev/null || true
+      ip addr del "$addr" dev "$dev" 2>/dev/null || true
+    done
+    ip -n "$switch" link set uplink down
+    ip -n "$switch" link set uplink nomaster
+  fi
+  if [[ $first == 1 || $new_e != "$old_e" ]]; then
+    if [[ $new_e == 1 ]]; then ip -n "$switch" link set wire up; else ip -n "$switch" link set wire down; fi
+  fi
+  if [[ $first == 1 || $new_w != "$old_w" ]]; then
+    ip -n "$switch" link set air down
+    ip -n "$switch" link set air nomaster
+    ip addr del 192.0.2.2/30 dev wlan0 2>/dev/null || true
+    ip addr del 198.51.100.2/30 dev wlan0 2>/dev/null || true
+    if [[ $new_w != off ]]; then
+      ip -n "$switch" link set air master "$new_w" up
+      if [[ $new_w == lab ]]; then ip addr add 192.0.2.2/30 dev wlan0; else ip addr add 198.51.100.2/30 dev wlan0; fi
+      touch "$run/saved-$new_w"
+    fi
+  fi
+  if [[ $wan != none && ( $first == 1 || $wan != "$oldwan" ) ]]; then
+    [[ $wan == eth0 ]] && bridge=wired || bridge=guest
+    ip -n "$switch" link set uplink master "$bridge" up
+    ip addr replace "$addr" dev "$wan"
+    ip route replace default via "$gw" dev "$wan" src "${addr%/*}"
+  fi
+  if [[ $first == 1 || $wan != "$oldwan" ]]; then
+    # Check the actual app catalogue once per upstream change. A late reply
+    # from an unplugged port cannot promote the new connection to 'full'.
+    local generation="$BASHPID-$RANDOM"
+    printf '%s\n' "$generation" > "$run/wan-generation"
+    printf 'unknown\n' > "$run/connectivity"
+    if [[ $wan != none ]]; then
+      (
+        result=limited
+        if curl -fsIL --connect-timeout 4 --max-time 9 -o /dev/null https://raw.githubusercontent.com/flipperdevices/flipctl-apps/dev/apps.toml; then result=full; fi
+        exec 8>"$run/lock"; flock -x 8
+        if [[ $(cat "$run/wan-generation") == "$generation" ]]; then printf '%s\n' "$result" > "$run/connectivity"; fi
+      ) 9>&- </dev/null >/dev/null 2>&1 &
+    fi
+  fi
+}
+connectors() {
+  local selected=$1 socket dir mode
+  printf '%s\n' "$selected" > "$run/display"
+  for socket in hdmi usb-c; do
+    if [[ $socket == hdmi ]]; then dir=/sys/class/drm/card0-HDMI-A-1; else dir=/sys/class/drm/card0-DP-1; fi
+    mkdir -p "$dir"
+    if [[ $selected == "$socket" ]]; then
+      printf 'connected\n' > "$dir/status"; printf 'enabled\n' > "$dir/enabled"
+      printf '1280x720\n' > "$dir/modes"
+    else
+      printf 'disconnected\n' > "$dir/status"; printf 'disabled\n' > "$dir/enabled"
+      : > "$dir/modes"
+    fi
+  done
+}
+sync_display() {
+  [[ -x /usr/bin/xrandr ]] || return 0
+  [[ -S /tmp/.X11-unix/X1 ]] || return 1
+  local info current geometry=1280x720
+  local -a x=(runuser -u user -- env DISPLAY=:1 /usr/bin/xrandr)
+  info=$("${x[@]}" --current 2>/dev/null) || return 1
+  current=$(awk '$1=="VNC-0" {print;exit}' <<< "$info")
+  [[ -n $current ]] || return 1
+  if [[ $current =~ ([0-9]+x[0-9]+)\+ ]]; then
+    geometry=${BASH_REMATCH[1]}
+    printf '%s\n' "$geometry" > "$run/display-mode"
+    if [[ $display == off ]]; then "${x[@]}" --fb "$geometry" --output VNC-0 --off; fi
+  elif [[ $display != off ]]; then
+    if [[ -r $run/display-mode ]]; then read -r geometry < "$run/display-mode"; fi
+    "${x[@]}" --fb "$geometry" --output VNC-0 --mode "$geometry"
+  fi
+}
+queue_display() {
+  if sync_display; then return 0; fi
+  if [[ -f $run/display-worker ]] && kill -0 "$(cat "$run/display-worker")" 2>/dev/null; then return 0; fi
+  # Xvnc and the device service start independently. Apply the latest choice
+  # when X opens; the display state is reread under the same lock each time.
+  (
+    for ((attempt=0;attempt<100;attempt++)); do
+      sleep .3
+      if "$self" sync-display; then break; fi
+    done
+    rm -f "$run/display-worker"
+  ) 9>&- </dev/null >/dev/null 2>&1 &
+  echo $! > "$run/display-worker"
+}
+power() {
+  local level=$1 plugged=$2 dir=/sys/class/power_supply/BAT0
+  local current=-125000 label=Discharging seconds_empty seconds_full
+  if [[ $plugged == 1 ]]; then
+    if ((level == 100)); then current=0; label=Full; else current=1000000; label=Charging; fi
+  elif ((level == 0)); then current=0; fi
+  seconds_empty=$((level * 1152))
+  seconds_full=$(((100 - level) * 144))
+  printf '%s\n' "$level" > "$dir/capacity"
+  printf '%s\n' "$label" > "$dir/status"
+  printf '%s\n' "$current" > "$dir/current_now"
+  printf '7700000\n' > "$dir/voltage_now"
+  printf '%s\n' "$((current * 77 / 10))" > "$dir/power_now"
+  printf '4000000\n' > "$dir/charge_full"
+  printf '4000000\n' > "$dir/charge_full_design"
+  printf '%s\n' "$((level * 40000))" > "$dir/charge_now"
+  printf '%s\n' "$seconds_empty" > "$dir/time_to_empty_now"
+  printf '%s\n' "$seconds_full" > "$dir/time_to_full_now"
+  printf '250\n' > "$dir/temp"
+  printf 'Li-ion\n' > "$dir/technology"
+  printf 'Good\n' > "$dir/health"
+  printf '1\n' > "$dir/present"
+  printf '%s\n' "$plugged" > /sys/class/power_supply/USB/online
+  printf 'POWER_SUPPLY_NAME=BAT0\nPOWER_SUPPLY_TYPE=Battery\nPOWER_SUPPLY_STATUS=%s\nPOWER_SUPPLY_CAPACITY=%s\nPOWER_SUPPLY_VOLTAGE_NOW=7700000\nPOWER_SUPPLY_CURRENT_NOW=%s\n' "$label" "$level" "$current" > "$dir/uevent"
+  printf 'POWER_SUPPLY_NAME=USB\nPOWER_SUPPLY_TYPE=USB\nPOWER_SUPPLY_ONLINE=%s\n' "$plugged" > /sys/class/power_supply/USB/uevent
+}
+monotime() { local up; read -r up _ < /proc/uptime; printf '%s\n' "${up%%.*}"; }
+tick() {
+  [[ -f $run/power-base ]] || return 0
+  local when base delta next
+  read -r when base < "$run/power-base"
+  delta=$(( $(monotime) - when ))
+  if [[ $charging == 1 ]]; then
+    next=$((base + delta / 144)); ((next <= 100)) || next=100
+  else
+    next=$((base - delta / 1152)); ((next >= 0)) || next=0
+  fi
+  if [[ $next != "$battery" ]]; then battery=$next; power "$battery" "$charging"; write_state; fi
+}
+die() { echo "$*" >&2; exit 2; }
+case ${1:-} in
+  status) status; exit;;
+  clock) while sleep 30; do "$self" tick || exit; done;;
+esac
+[[ $(id -u) == 0 ]] || die 'root required'
+mkdir -p "$run"
+exec 9>"$run/lock"
+flock -x 9
+state_read
+case ${1:-} in
+  set)
+    [[ $# == 6 || $# == 7 ]] || die 'set accepts ethernet wifi charging battery display [peer]'
+    e=$2 w=$3 c=$4 b=$5 d=$6
+    p=${7:-$peer}; p=${p#peer=}
+    [[ $e == 0 || $e == 1 ]] && [[ $c == 0 || $c == 1 ]] || die 'invalid switch'
+    [[ $w == off || $w == lab || $w == guest ]] || die 'invalid Wi-Fi'
+    [[ $b =~ ^(0|[1-9][0-9]?|100)$ ]] || die 'invalid battery level'
+    [[ $d == off || $d == hdmi || $d == usb-c ]] || die 'invalid display'
+    [[ $p == off || $p == eth1 || $p == usb ]] || die 'invalid test laptop port'
+    bootstrap
+    bootstrap_laptop
+    first=0; [[ -e $state && ! -e $run/network-updating ]] || first=1
+    touch "$run/network-updating"
+    configure_net "$ethernet" "$wifi" "$e" "$w" "$first"
+    if [[ $first == 1 || $peer != "$p" ]]; then configure_laptop "$p"; fi
+    if [[ $first == 1 || $c != "$charging" || $b != "$battery" ]]; then
+      power "$b" "$c"
+      printf '%s %s\n' "$(monotime)" "$b" > "$run/power-base"
+    fi
+    if [[ $w != off ]]; then radio=1; fi
+    olddisplay=$display
+    ethernet=$e wifi=$w charging=$c battery=$b display=$d peer=$p
+    write_state
+    if [[ $first == 1 || $display != "$olddisplay" ]]; then
+      connectors "$display"
+      queue_display
+    fi
+    rm -f "$run/network-updating"
+    if [[ ! -e $run/clock.pid ]] || ! kill -0 "$(cat "$run/clock.pid")" 2>/dev/null; then
+      "$self" clock 9>&- </dev/null >/dev/null 2>&1 &
+      echo $! > "$run/clock.pid"
+    fi
+    status
+    ;;
+  wifi)
+    [[ $2 == lab || $2 == guest || $2 == off ]] || die 'unrecognised access point'
+    [[ $radio == 1 || $2 == off ]] || die 'Wi-Fi radio is off'
+    configure_net "$ethernet" "$wifi" "$ethernet" "$2" 0
+    wifi=$2
+    write_state;;
+  radio)
+    [[ $2 == wifi || $2 == all ]] && [[ $3 == on || $3 == off ]] || die 'invalid radio'
+    if [[ $3 == on ]]; then radio=1; else radio=0; fi
+    if [[ $2 == all ]]; then wwan=$radio; fi
+    if [[ $radio == 0 ]]; then
+      configure_net "$ethernet" "$wifi" "$ethernet" off 0
+      wifi=off
+    fi
+    write_state;;
+  forget)
+    [[ $2 == lab || $2 == guest ]] || die 'unrecognised access point'
+    if [[ $wifi == "$2" ]]; then configure_net "$ethernet" "$wifi" "$ethernet" off 0; wifi=off; fi
+    rm -f "$run/saved-$2" "$run/manual-$2"
+    write_state;;
+  autoconnect)
+    [[ $2 == lab || $2 == guest ]] && [[ $3 == yes || $3 == no ]] || die 'invalid profile'
+    if [[ $3 == yes ]]; then rm -f "$run/manual-$2"; else touch "$run/manual-$2"; fi
+    write_state;;
+  tick) tick;;
+  sync-display) sync_display;;
+  *) die 'expected set or status';;
+esac

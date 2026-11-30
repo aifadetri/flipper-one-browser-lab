@@ -1,0 +1,46 @@
+Flipper One kernel and stock virtio modules · build 2507 / linux-mainline 1503
+Kernel source https://github.com/flipperdevices/flipper-linux-kernel/tree/3688a6740e1116a5fe9d1d0f7556691d45a31a10
+Corresponding source archive https://github.com/flipperdevices/flipper-linux-kernel/archive/3688a6740e1116a5fe9d1d0f7556691d45a31a10.tar.gz
+Build scripts https://github.com/flipperdevices/flipperone-linux-build-scripts/tree/1fc78e2f003b8b75e52722507b5697582855ec90
+Kernel configuration https://dl-linux-images.flipp.dev/linux-mainline/linux=3688a6740e1116a5fe9d1d0f7556691d45a31a10__scripts=1fc78e2f003b8b75e52722507b5697582855ec90/config
+Binary package https://dl-linux-images.flipp.dev/linux-mainline/linux=3688a6740e1116a5fe9d1d0f7556691d45a31a10__scripts=1fc78e2f003b8b75e52722507b5697582855ec90/linux-image-7.4.0-rc4-g3688a6740e11_7.4.0~rc4-g3688a6740e11-1_arm64.deb
+Package SHA-256 f78933a812fdcd87709fe3e10d3cb9eb0009d61ca8f586ff9405f28f1f2cd171
+Kernel license GPL-2.0-only WITH Linux-syscall-note (see Linux COPYING).
+
+Debian busybox-static 1:1.37.0-6+b9, ARM64, GPL-2.0
+Binary https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.37.0-6+b9_arm64.deb
+Binary SHA-256 c833be48abfa16bc19c4966ec93e289ff1ce5d2f1476cad3a57bd105378cd15c
+Corresponding sources and Debian build rules
+https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.dsc
+https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2
+https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.debian.tar.xz
+
+Boot script lab-init and newc builder build-ramfs.py are provided beside these sources.
+This package was debianized by Erik Andersen <andersee@debian.org> on
+Sun, 18 Jun 2000 23:31:02 -0600
+
+It was downloaded from ftp://ftp.busybox.net/busybox
+
+BusyBox is an aggregate of multiple packages. These packages are copyrighted
+by their respective authors.
+
+Copyright: 1999-2005 Erik Andersen
+
+License:
+
+   This package is free software; you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation; version 2 dated June, 1991.
+
+   This package is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this package; if not, write to the Free Software
+   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston,
+   MA 02110-1301, USA.
+
+On Debian GNU/Linux systems, the complete text of the GNU General
+Public License can be found in `/usr/share/common-licenses/GPL-2'.

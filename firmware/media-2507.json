@@ -1,0 +1,94 @@
+{
+  "build": 2507,
+  "source": {
+    "url": "https://dl-linux-images.flipp.dev/full-img/2507/debian-512-flipper-one-2507.img.zst",
+    "manifest": "https://dl-linux-images.flipp.dev/full-img/2507/manifest.json",
+    "size": 2109934954,
+    "sha256": "84860cd7a35c3a1af263921c59092e0ae8126f10b3d3c76e0dce47cb4307fb25"
+  },
+  "disk": {
+    "path": "root.btrfs",
+    "uuid": "e184ea38-1293-4fe8-873b-2dde3ab52bb9",
+    "size": 6374293504,
+    "sha256": "f2e67966d9b1da6b2c309dd517f97a8ffdf37c0b38c74a1719cada801bb94f03",
+    "offset": 67108864,
+    "partition": 3
+  },
+  "profiles": [
+    {
+      "name": "No-Graphics",
+      "version": "7.4.0-rc4-g3688a6740e11",
+      "kernel": {
+        "path": "Image-6689e102c25e0e02",
+        "size": 32496128,
+        "sha256": "6689e102c25e0e02c1a4e60451010b6f704669cb2ca3aa3f369f4398bdf5f5b8"
+      },
+      "initrd": {
+        "path": "initrd-9cd17b7eee86e000",
+        "size": 11971565,
+        "sha256": "9cd17b7eee86e000191b2f55702bea98cf83b5bd9861dbd3ccc50abbdab07c6f"
+      },
+      "cmdline": "root=UUID=e184ea38-1293-4fe8-873b-2dde3ab52bb9 rootflags=subvol=@No-Graphics rw rootwait console=tty0 console=hvc0 systemd.wants=serial-getty@hvc0.service"
+    },
+    {
+      "name": "Minimal",
+      "version": "7.4.0-rc4-g3688a6740e11",
+      "kernel": {
+        "path": "Image-6689e102c25e0e02",
+        "size": 32496128,
+        "sha256": "6689e102c25e0e02c1a4e60451010b6f704669cb2ca3aa3f369f4398bdf5f5b8"
+      },
+      "initrd": {
+        "path": "initrd-9cd17b7eee86e000",
+        "size": 11971565,
+        "sha256": "9cd17b7eee86e000191b2f55702bea98cf83b5bd9861dbd3ccc50abbdab07c6f"
+      },
+      "cmdline": "root=UUID=e184ea38-1293-4fe8-873b-2dde3ab52bb9 rootflags=subvol=@Minimal rw rootwait console=tty0 console=hvc0 systemd.wants=serial-getty@hvc0.service"
+    },
+    {
+      "name": "Router",
+      "version": "7.4.0-rc4-g3688a6740e11",
+      "kernel": {
+        "path": "Image-6689e102c25e0e02",
+        "size": 32496128,
+        "sha256": "6689e102c25e0e02c1a4e60451010b6f704669cb2ca3aa3f369f4398bdf5f5b8"
+      },
+      "initrd": {
+        "path": "initrd-9cd17b7eee86e000",
+        "size": 11971565,
+        "sha256": "9cd17b7eee86e000191b2f55702bea98cf83b5bd9861dbd3ccc50abbdab07c6f"
+      },
+      "cmdline": "root=UUID=e184ea38-1293-4fe8-873b-2dde3ab52bb9 rootflags=subvol=@Router rw rootwait console=tty0 console=hvc0 systemd.wants=serial-getty@hvc0.service"
+    },
+    {
+      "name": "TV-Media-Box",
+      "version": "7.4.0-rc4-g3688a6740e11",
+      "kernel": {
+        "path": "Image-6689e102c25e0e02",
+        "size": 32496128,
+        "sha256": "6689e102c25e0e02c1a4e60451010b6f704669cb2ca3aa3f369f4398bdf5f5b8"
+      },
+      "initrd": {
+        "path": "initrd-9cd17b7eee86e000",
+        "size": 11971565,
+        "sha256": "9cd17b7eee86e000191b2f55702bea98cf83b5bd9861dbd3ccc50abbdab07c6f"
+      },
+      "cmdline": "root=UUID=e184ea38-1293-4fe8-873b-2dde3ab52bb9 rootflags=subvol=@TV-Media-Box rw rootwait console=tty0 console=hvc0 systemd.wants=serial-getty@hvc0.service"
+    },
+    {
+      "name": "Desktop",
+      "version": "7.4.0-rc4-g3688a6740e11",
+      "kernel": {
+        "path": "Image-6689e102c25e0e02",
+        "size": 32496128,
+        "sha256": "6689e102c25e0e02c1a4e60451010b6f704669cb2ca3aa3f369f4398bdf5f5b8"
+      },
+      "initrd": {
+        "path": "initrd-9cd17b7eee86e000",
+        "size": 11971565,
+        "sha256": "9cd17b7eee86e000191b2f55702bea98cf83b5bd9861dbd3ccc50abbdab07c6f"
+      },
+      "cmdline": "root=UUID=e184ea38-1293-4fe8-873b-2dde3ab52bb9 rootflags=subvol=@Desktop rw rootwait console=tty0 console=hvc0 systemd.wants=serial-getty@hvc0.service"
+    }
+  ]
+}
