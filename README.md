@@ -43,6 +43,16 @@ npm start
 
 Для прямой настройки заголовков задайте `Cross-Origin-Opener-Policy: same-origin` и `Cross-Origin-Embedder-Policy: require-corp`. Статический хост также может использовать прилагаемый service worker. Исходящие соединения использует Wisp. Адрес задаётся в `lab-config.js`, по умолчанию это публичный шлюз Mercury Workshop. Локальная загрузка приложения работает и с отключённым Ethernet.
 
+### Быстрый доступ к 2507 на Mac
+
+Если раздел Btrfs из официальной сборки 2507 уже извлечён, укажите его при запуске локального сервера.
+
+```sh
+FLIPPER_LOCAL_2507=/path/to/root.btrfs PORT=8094 npm start
+```
+
+Откройте [локальную страницу прошивок](http://127.0.0.1:8094/firmware.html) и выберите **Flipper OS 2507 · напрямую с Mac, без сохранения**. Эмулятор читает сектора уже распакованного образа по мере загрузки. Изменения хранятся в памяти и сбрасываются при остановке ВМ. Для постоянных изменений загрузите образ обычным способом. Этот режим доступен по адресу `127.0.0.1`.
+
 ## Исходники компонентов
 
 [FlipCTL](https://github.com/flipperdevices/flipctl-slint), [сборки Flipper OS](https://linux-images.flipp.dev/), [unkernel](https://github.com/pithings/unkernel), [v64](https://github.com/speedyHKjournalist/v64), [noVNC](https://github.com/novnc/noVNC). В каталоге firmware находятся ссылки на конкретные исходники ядра и BusyBox и уведомления о лицензиях. Рецепты адаптации Debian, KDE и Mesa находятся в каталоге scripts исходного проекта. Используется программный рендеринг. Стандарт аппаратного поведения для сравнения — проект [f1emu](https://github.com/VSHT3/flipper-one-emu).

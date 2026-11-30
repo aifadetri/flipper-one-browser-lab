@@ -5,6 +5,8 @@ import {validateApp,helloExample} from './lab-apps.js';
 const $=id=>document.getElementById(id);
 const absolute=path=>new URL(path,import.meta.url).href;
 const size=bytes=>(bytes/1024**3).toFixed(2)+' ГиБ';
+const localDiskUrl=absolute('./local-flipper-2507.img');
+const localDiskId='local-2507';
 const records=new Map();
 let stockPanel, pendingAppPort, desktopType, queuedApp, activeDisplay='off';
 let catalog=[], dir, vm, port, releaseDisk, running=false, importing=false, uploading=false;
@@ -21,7 +23,7 @@ function controls(){
   const locked=running||importing;
   for(const id of ['volume','image-file','release','custom-kernel','custom-initrd','cmdline','clock-mode'])$(id).disabled=locked;
   $('subvolume').disabled=$('boot-mode').disabled=locked||!$('volume').value;$('power').disabled=locked;
-  $('remove').disabled=locked||!$('volume').value;$('poweroff').disabled=!vm||(uploading&&!launching)||hardwareBusy;
+  $('remove').disabled=locked||!$('volume').value||$('volume').value===localDiskId;$('poweroff').disabled=!vm||(uploading&&!launching)||hardwareBusy;
   $('serial-send').disabled=!vm;$('serial-input').disabled=!vm;
   $('guest-pick').disabled=uploading||importing||Boolean(queuedApp)||(!port&&!$('volume').value)||$('custom-kernel').files.length>0;
   $('guest-example').disabled=$('guest-pick').disabled||!$('volume').value;
@@ -69,8 +71,21 @@ async function load(){
       if(!/^[a-f0-9-]{36}\.entry\.json$/.test(name))continue;
       try{const entry=JSON.parse(await (await h.getFile()).text());await dir.getFileHandle(entry.id+'.img');addDisk(entry);}catch{}
     }
-    try{if(records.has(localStorage.getItem('flipper-firmware-disk')))$('volume').value=localStorage.getItem('flipper-firmware-disk');}catch{}
   }catch(e){say('disk-status',e.message);}
+  if(location.hostname==='127.0.0.1'){
+    const available=await fetch(localDiskUrl,{method:'HEAD',signal:AbortSignal.timeout(2000)}).catch(()=>null);
+    const diskSize=Number(available?.headers.get('Content-Length'));
+    if(available?.ok && diskSize===6374293504 && available.headers.get('Accept-Ranges')==='bytes'){
+      records.set(localDiskId,{build:2507,size:diskSize});
+      $('volume').add(new Option('Flipper OS 2507 · напрямую с Mac, без сохранения',localDiskId));
+    }
+  }
+  try{
+    const saved=localStorage.getItem('flipper-firmware-disk');
+    if(records.has(saved))$('volume').value=saved;
+  }catch{}
+  if(records.has(localDiskId) && new URLSearchParams(location.search).get('disk')===localDiskId)$('volume').value=localDiskId;
+  if($('volume').value===localDiskId)say('disk-status','Диск читается напрямую с Mac. Изменения сбрасываются при остановке ВМ.');
   controls();
 }
 function releaseUI(){
@@ -78,7 +93,12 @@ function releaseUI(){
   $('release-link').href=row.url;$('release-link').textContent='Скачать '+row.build+' · '+size(row.size);
 }
 $('release').onchange=releaseUI;
-$('volume').onchange=()=>{try{localStorage.setItem('flipper-firmware-disk',$('volume').value);}catch{}controls();};
+$('volume').onchange=()=>{
+  const id=$('volume').value;
+  try{localStorage.setItem('flipper-firmware-disk',id);}catch{}
+  say('disk-status',id===localDiskId?'Диск читается напрямую с Mac. Изменения сбрасываются при остановке ВМ.':'');
+  controls();
+};
 async function importDisk(file){
   if(!file||running||importing)return;
   if(file.size<4){say('disk-status','Файл слишком мал для образа диска.');return;}
@@ -110,7 +130,7 @@ async function importDisk(file){
 }
 $('image-file').onchange=e=>importDisk(e.target.files[0]);
 $('remove').onclick=async()=>{
-  const id=$('volume').value,r=records.get(id);if(!r||!confirm('Удалить диск «'+r.name+'» со всеми изменениями из этого браузера?'))return;
+  const id=$('volume').value,r=records.get(id);if(!r||id===localDiskId||!confirm('Удалить диск «'+r.name+'» со всеми изменениями из этого браузера?'))return;
   try{await navigator.locks.request('flipper-firmware-'+id,{ifAvailable:true},async lock=>{
     if(!lock)throw Error('Диск открыт в другой вкладке');
     await dir.removeEntry(id+'.img');await dir.removeEntry(id+'.entry.json');await dir.removeEntry(id+'.json').catch(()=>{});
@@ -148,10 +168,11 @@ async function boot(){
   panelHasFrame=false;hardware={ethernet:true,charging:false,battery:75};renderHardware();say('stock-hardware-result','');
   try {
     const id=$('volume').value,disk=records.get(id);
+    const direct=id===localDiskId;
     const customKernel=$('custom-kernel').files[0],customRam=$('custom-initrd').files[0];
     if(!!customKernel!==!!customRam)throw Error('Для собственного ядра выберите также совместимый initramfs.');
     if(disk?.build && disk.build<2505 && !customKernel)throw Error('Для сборки '+disk.build+' выберите её ядро и совместимый initramfs.');
-    await lockDevice(id);
+    if(!direct)await lockDevice(id);
     const [{V86},kernel,initrd]=await Promise.all([
       import('./firmware/libv86.mjs'),bytes(customKernel,'./firmware/kernel-2507.gz',true),bytes(customRam,'./firmware/initramfs-2507.gz')
     ]);
@@ -163,7 +184,8 @@ async function boot(){
       cpu_worker:true,cpu_worker_url:absolute('./firmware/cpu-worker.js'),wasm_path:absolute('./firmware/v86-arm64.wasm'),
       kernel,initrd,cmdline:args,graphics_adapter:'none',virtio_rng:true,virtio_console:true,
       net_device:{type:'virtio',relay_url:internetRelay.replace(/^wss:/,'wisps:').replace(/^ws:/,'wisp:')},
-      virtio_disks:disk?[{url:'opfs:flipper-firmware/'+id+'.img',disk_option:'read_write',id:'root'}]:[],
+      virtio_disks:direct?[{url:localDiskUrl,size:disk.size,async:true,disk_option:'read_only',id:'root'}]
+        :disk?[{url:'opfs:flipper-firmware/'+id+'.img',disk_option:'read_write',id:'root'}]:[],
       disable_speaker:true,autostart:true
     });
     const current=vm;

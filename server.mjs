@@ -6,13 +6,21 @@ const base=resolve('dist');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.txt':'text/plain; charset=utf-8'};
 const port=Number(process.env.PORT||8093);
 const bindAddress=process.env.FLIPPER_BIND || '127.0.0.1';
+const localFirmwarePath=process.env.FLIPPER_LOCAL_2507;
+const localFirmwareSize=6374293504;
 http.createServer(async(req,res)=>{
   try{
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'}).end();return;}
     let route=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
     if(route.endsWith('/'))route+='index.html';
-    const path=resolve(base,'.'+route);if(!path.startsWith(base+sep))throw Error();
+    const localFirmware=route==='/local-flipper-2507.img';
+    if(localFirmware && (!localFirmwarePath || bindAddress!=='127.0.0.1' ||
+      !['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+      req.headers.host!=='127.0.0.1:'+port))throw Error();
+    const path=localFirmware?resolve(localFirmwarePath):resolve(base,'.'+route);
+    if(!localFirmware&&!path.startsWith(base+sep))throw Error();
     const file=await stat(path);if(!file.isFile())throw Error();
+    if(localFirmware&&file.size!==localFirmwareSize)throw Error();
     const headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Content-Type':mime[extname(path)]||'application/octet-stream','Accept-Ranges':'bytes'};
     let start=0,end=file.size-1,status=200;
     if(req.headers.range){
