@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import RFB from '@novnc/novnc';
-let rfb, channel, nextChannel = 0;
+let rfb, channel, frameTimer, nextChannel = 0;
 
 class GuestChannel {
   constructor(worker) {
@@ -48,11 +48,34 @@ export function connectRawDesktop(target, makeChannel, onStatus) {
   current.scaleViewport = true;
   current.resizeSession = false;
   current.background = '#101216';
-  current.addEventListener('connect', () => {if (rfb === current) onStatus('Подключён');});
-  current.addEventListener('disconnect', e => {if (rfb === current) onStatus(e.detail.reason || 'Соединение закрыто');});
+  current.addEventListener('connect', () => {
+    if(rfb!==current)return;
+    onStatus('Видеоканал подключён · загрузка рабочего стола…');
+    const sample=document.createElement('canvas');sample.width=40;sample.height=24;
+    const ctx=sample.getContext('2d',{willReadFrequently:true});
+    const check=()=>{
+      if(rfb!==current)return;
+      const source=target.querySelector('canvas');
+      if(source?.width && source.height){
+        ctx.drawImage(source,0,0,sample.width,sample.height);
+        const pixels=ctx.getImageData(0,0,sample.width,sample.height).data;
+        let changed=0;
+        for(let i=4;i<pixels.length;i+=4){
+          if(Math.abs(pixels[i]-pixels[0])+Math.abs(pixels[i+1]-pixels[1])+Math.abs(pixels[i+2]-pixels[2])>24)changed++;
+        }
+        if(changed>10){onStatus('Подключён');return;}
+      }
+      frameTimer=setTimeout(check,1500);
+    };
+    check();
+  });
+  current.addEventListener('disconnect', e => {
+    if(rfb===current){clearTimeout(frameTimer);onStatus(e.detail.reason || 'Соединение закрыто');}
+  });
 }
 export function desktopMessage(m) { channel?.receive(m); }
 export function disconnectDesktop() {
+  clearTimeout(frameTimer);
   const old = rfb;
   rfb = null;
   old?.disconnect();

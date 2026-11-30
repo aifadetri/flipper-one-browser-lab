@@ -3,16 +3,17 @@ set -e
 export LANG=C.UTF-8 HOME=/home/user USER=user LOGNAME=user DISPLAY=:1
 export PATH=/run/stock-desktop:/usr/local/bin:/usr/bin:/bin
 export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=x11
+export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/kde-cache"
 export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
 export QT_QUICK_BACKEND=software QT_XCB_GL_INTEGRATION=none QT_X11_NO_MITSHM=1
 export KWIN_COMPOSE=N LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
 unset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS
-mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config" "$HOME/Desktop" "$HOME/Documents"
+mkdir -p "$XDG_CACHE_HOME" "$HOME/.config" "$HOME/Desktop" "$HOME/Documents"
 if [ ! -e "$HOME/.config/kscreenlockerrc" ]; then
     ( set -C; printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "$HOME/.config/kscreenlockerrc" ) || true
 fi
 Xtigervnc :1 -geometry 960x540 -depth 24 -localhost yes -SecurityTypes None -AlwaysShared -rfbport 5900 -desktop 'Flipper One Desktop' -nolisten tcp > /tmp/flipper-stock-vnc.log 2>&1 &
 vnc=$!
-for i in $(seq 1 120); do [ -S /tmp/.X11-unix/X1 ] && break; kill -0 "$vnc" || exit 1; sleep .1; done
+while [ ! -S /tmp/.X11-unix/X1 ]; do kill -0 "$vnc" || exit 1; sleep 1; done
 # Plasma and KWin are attached to a dedicated D-Bus session.
 exec dbus-run-session -- /bin/bash -c 'kwin_x11 --replace > /tmp/flipper-stock-kwin.log 2>&1 & exec /usr/bin/plasmashell --replace'

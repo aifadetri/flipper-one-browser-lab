@@ -2,6 +2,7 @@
 set -eu
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8
 exec </dev/hvc0 >/dev/hvc0 2>&1
+mount -t tmpfs -o mode=1777,nodev,nosuid tmpfs /tmp
 mkdir -p /run/user/1000 /run/dbus /tmp/.X11-unix /home/user/Apps /dev/shm /dev/pts
 chown user:user /run/user/1000 /home/user/Apps
 chmod 700 /run/user/1000

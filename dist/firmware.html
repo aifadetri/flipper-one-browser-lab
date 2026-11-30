@@ -10,6 +10,7 @@
 <label>Способ загрузки<select id="boot-mode"><option value="quick">Стенд приложений · FlipCTL с диска</option><option value="stock">Штатная загрузка systemd</option></select></label>
 <details><summary>Загрузочные файлы</summary><p>В комплекте ядро 2507 и initramfs для виртуального ARM64. Для другой версии ядра выберите совместимую пару.</p>
 <label>Ядро ARM64 Image или Image.gz<input id="custom-kernel" type="file"></label><label>Initramfs<input id="custom-initrd" type="file"></label>
+<label>Гостевые часы<select id="clock-mode"><option value="auto">Авто · ¼× в стенде приложений, 1× при обычной загрузке</option><option value="realtime">1× · для проверки таймеров</option></select></label>
 <label>Параметры ядра<input id="cmdline" placeholder="Автоматически для Flipper OS"></label></details>
 <div class="actions"><button id="power" class="primary" disabled>Включить</button><button id="poweroff" disabled>Остановить ВМ</button></div></section>
 <section class="tool-card serial-card"><h2>Консоль гостевой системы</h2><pre id="serial" tabindex="0" aria-label="Терминал ARM64"></pre><form id="serial-form"><label for="serial-input" class="sr-only">Строка для гостевой консоли</label><input id="serial-input" autocomplete="off" spellcheck="false" placeholder="Команда Linux" disabled><select id="serial-port" aria-label="Порт консоли"><option value="hvc">hvc0</option><option value="uart">UART</option></select><button disabled id="serial-send">Ввод</button></form></section></div>

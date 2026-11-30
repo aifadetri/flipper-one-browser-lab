@@ -14,11 +14,13 @@ printf '\nFlipper One browser lab | Linux %s | %s\n' "$(uname -r)" "$(uname -m)"
 epoch=
 profile=Minimal
 boot_disk=false
+disk_flags=rw
 for word in $(cat /proc/cmdline); do
     case "$word" in
         f1lab.epoch=*) epoch=${word#*=} ;;
         f1lab.root=auto) boot_disk=true ;;
         f1lab.profile=*) profile=${word#*=} ;;
+        f1lab.quick=1) disk_flags=rw,noatime ;;
     esac
 done
 case "$epoch" in ''|*[!0-9]*) ;; *) if [ "${#epoch}" = 10 ]; then date -s "@$epoch" >/dev/null || true; fi;; esac
@@ -30,14 +32,14 @@ if "$boot_disk"; then
         done
         for disk in /dev/vda[0-9]* /dev/vda; do
             [ -b "$disk" ] || continue
-            if mount -t btrfs -o "rw,subvol=@$profile" "$disk" /newroot; then
+            if mount -t btrfs -o "$disk_flags,subvol=@$profile" "$disk" /newroot; then
                 if [ -x /newroot/sbin/init ]; then
                     echo "Booting /sbin/init from $disk, profile $profile"
                     mkdir -p /newroot/run /newroot/home /newroot/boot /newroot/var/log /newroot/var/cache
-                    mount -t btrfs -o rw,subvol=@home "$disk" /newroot/home || exit 1
-                    mount -t btrfs -o rw,subvol=boot "$disk" /newroot/boot || exit 1
-                    mount -t btrfs -o rw,subvol=@var-log "$disk" /newroot/var/log || exit 1
-                    mount -t btrfs -o rw,subvol=@var-cache "$disk" /newroot/var/cache || exit 1
+                    mount -t btrfs -o "$disk_flags,subvol=@home" "$disk" /newroot/home || exit 1
+                    mount -t btrfs -o "$disk_flags,subvol=boot" "$disk" /newroot/boot || exit 1
+                    mount -t btrfs -o "$disk_flags,subvol=@var-log" "$disk" /newroot/var/log || exit 1
+                    mount -t btrfs -o "$disk_flags,subvol=@var-cache" "$disk" /newroot/var/cache || exit 1
                     mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /newroot/run || exit 1
                     cp /flipper-app-port /newroot/run/flipper-app-port || exit 1
                     mkdir -p /newroot/run/flipper-lab
